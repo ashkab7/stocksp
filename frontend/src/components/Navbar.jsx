@@ -1,22 +1,24 @@
+import { Link } from 'react-router-dom'
+
 export default function Navbar() {
   return (
-    <nav className="bg-slate-800 p-4 flex justify-between items-center">
-      <h1 className="text-2xl font-bold text-green-400">
+    <nav className="bg-slate-900 border-b border-slate-800 px-8 py-4 flex justify-between items-center">
+      <h1 className="text-3xl font-bold text-green-400">
         StockSim
       </h1>
 
-      <div className="flex gap-6">
-        <a href="/" className="hover:text-green-400">
+      <div className="flex gap-6 text-lg">
+        <Link to="/" className="hover:text-green-400">
           Dashboard
-        </a>
+        </Link>
 
-        <a href="/login" className="hover:text-green-400">
+        <Link to="/login" className="hover:text-green-400">
           Login
-        </a>
+        </Link>
 
-        <a href="/register" className="hover:text-green-400">
+        <Link to="/register" className="hover:text-green-400">
           Register
-        </a>
+        </Link>
       </div>
     </nav>
   )
