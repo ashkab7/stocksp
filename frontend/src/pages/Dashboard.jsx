@@ -10,10 +10,10 @@ export default function Dashboard() {
           Market Dashboard
         </h1>
 
-        {/* Stats Cards */}
+        {/* Top Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-          <div className="bg-slate-800 rounded-2xl p-6 shadow-lg">
-            <h2 className="text-slate-400 text-lg">
+          <div className="bg-slate-800 p-6 rounded-2xl">
+            <h2 className="text-slate-400">
               Wallet Balance
             </h2>
 
@@ -22,8 +22,8 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <div className="bg-slate-800 rounded-2xl p-6 shadow-lg">
-            <h2 className="text-slate-400 text-lg">
+          <div className="bg-slate-800 p-6 rounded-2xl">
+            <h2 className="text-slate-400">
               Portfolio Value
             </h2>
 
@@ -32,8 +32,8 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <div className="bg-slate-800 rounded-2xl p-6 shadow-lg">
-            <h2 className="text-slate-400 text-lg">
+          <div className="bg-slate-800 p-6 rounded-2xl">
+            <h2 className="text-slate-400">
               Profit/Loss
             </h2>
 
@@ -42,8 +42,8 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <div className="bg-slate-800 rounded-2xl p-6 shadow-lg">
-            <h2 className="text-slate-400 text-lg">
+          <div className="bg-slate-800 p-6 rounded-2xl">
+            <h2 className="text-slate-400">
               Trades
             </h2>
 
@@ -53,108 +53,104 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Main Grid */}
+        {/* Main Content */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Trending Stocks */}
-          <div className="bg-slate-800 rounded-2xl p-6">
+          {/* Stocks */}
+          <div className="bg-slate-800 p-6 rounded-2xl">
             <h2 className="text-2xl font-bold mb-6">
               Trending Stocks
             </h2>
 
             <div className="space-y-4">
-              <div className="bg-slate-700 rounded-xl p-4 flex justify-between">
+              <div className="bg-slate-700 p-4 rounded-xl flex justify-between">
                 <div>
-                  <h3 className="font-bold text-lg">AAPL</h3>
-                  <p className="text-slate-400">Apple Inc.</p>
+                  <h3 className="font-bold">AAPL</h3>
+                  <p className="text-slate-400">
+                    Apple Inc.
+                  </p>
                 </div>
 
                 <div className="text-right">
                   <p>$210.54</p>
-                  <p className="text-green-400">+2.4%</p>
+                  <p className="text-green-400">
+                    +2.4%
+                  </p>
                 </div>
               </div>
 
-              <div className="bg-slate-700 rounded-xl p-4 flex justify-between">
+              <div className="bg-slate-700 p-4 rounded-xl flex justify-between">
                 <div>
-                  <h3 className="font-bold text-lg">TSLA</h3>
-                  <p className="text-slate-400">Tesla</p>
+                  <h3 className="font-bold">TSLA</h3>
+                  <p className="text-slate-400">
+                    Tesla
+                  </p>
                 </div>
 
                 <div className="text-right">
                   <p>$189.31</p>
-                  <p className="text-red-400">-1.2%</p>
-                </div>
-              </div>
-
-              <div className="bg-slate-700 rounded-xl p-4 flex justify-between">
-                <div>
-                  <h3 className="font-bold text-lg">NVDA</h3>
-                  <p className="text-slate-400">NVIDIA</p>
-                </div>
-
-                <div className="text-right">
-                  <p>$910.10</p>
-                  <p className="text-green-400">+5.8%</p>
+                  <p className="text-red-400">
+                    -1.2%
+                  </p>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Portfolio */}
-          <div className="bg-slate-800 rounded-2xl p-6">
+          <div className="bg-slate-800 p-6 rounded-2xl">
             <h2 className="text-2xl font-bold mb-6">
-              Portfolio Holdings
+              Portfolio
             </h2>
 
             <div className="space-y-4">
-              <div className="bg-slate-700 rounded-xl p-4">
+              <div className="bg-slate-700 p-4 rounded-xl">
                 <div className="flex justify-between">
                   <h3 className="font-bold">AAPL</h3>
                   <p>10 Shares</p>
                 </div>
 
                 <p className="text-green-400 mt-2">
-                  Profit: +₹3500
+                  +₹3500 Profit
                 </p>
               </div>
 
-              <div className="bg-slate-700 rounded-xl p-4">
+              <div className="bg-slate-700 p-4 rounded-xl">
                 <div className="flex justify-between">
                   <h3 className="font-bold">TSLA</h3>
                   <p>5 Shares</p>
                 </div>
 
                 <p className="text-red-400 mt-2">
-                  Loss: -₹1200
+                  -₹1200 Loss
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Market News */}
-          <div className="bg-slate-800 rounded-2xl p-6">
+          {/* News */}
+          <div className="bg-slate-800 p-6 rounded-2xl">
             <h2 className="text-2xl font-bold mb-6">
               Market News
             </h2>
 
             <div className="space-y-4">
-              <div className="bg-slate-700 rounded-xl p-4">
+              <div className="bg-slate-700 p-4 rounded-xl">
                 <h3 className="font-bold">
-                  NVIDIA hits record high
+                  NVIDIA reaches all-time high
                 </h3>
 
                 <p className="text-slate-400 mt-2 text-sm">
-                  AI chip demand pushes NVIDIA stock upward.
+                  AI boom continues pushing chip stocks upward.
                 </p>
               </div>
 
-              <div className="bg-slate-700 rounded-xl p-4">
+              <div className="bg-slate-700 p-4 rounded-xl">
                 <h3 className="font-bold">
-                  Tesla announces new EV
+                  Tesla launches new EV
                 </h3>
 
                 <p className="text-slate-400 mt-2 text-sm">
-                  Investors react positively to Tesla’s new launch.
+                  Investors react positively after announcement.
                 </p>
               </div>
             </div>
