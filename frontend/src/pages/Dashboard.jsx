@@ -1,5 +1,7 @@
+import Navbar from '../components/Navbar'
 export default function Dashboard() {
-  return (
+    <Navbar />
+    return (
     <div className="bg-slate-900 min-h-screen text-white p-8">
       <h1 className="text-5xl font-bold text-green-400 mb-6">
         Stock Market Simulator
