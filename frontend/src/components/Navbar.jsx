@@ -49,6 +49,12 @@ export default function Navbar() {
         >
           Market
         </Link>
+        <Link
+  to="/transactions"
+  className="text-slate-300 hover:text-green-400 transition"
+>
+  Transactions
+</Link>
 
         {/* Username */}
         <div className="bg-slate-800 px-4 py-2 rounded-xl">

@@ -7,7 +7,7 @@ import API from '../services/api'
 export default function Dashboard() {
 
   // =========================
-  // Authentication Check
+  // Auth Check
   // =========================
 
   const token = localStorage.getItem('token')
@@ -17,18 +17,21 @@ export default function Dashboard() {
   }
 
   // =========================
-  // Local Storage Data
+  // User Data
   // =========================
 
   const username =
     localStorage.getItem('username')
 
-  const wallet =
-    localStorage.getItem('wallet_balance')
+  // =========================
+  // States
+  // =========================
 
-  // =========================
-  // Stock State
-  // =========================
+  const [walletBalance, setWalletBalance] =
+    useState(0)
+
+  const [portfolio, setPortfolio] =
+    useState([])
 
   const [appleStock, setAppleStock] =
     useState(null)
@@ -40,22 +43,26 @@ export default function Dashboard() {
     useState(null)
 
   // =========================
-  // Fetch Stocks On Load
+  // Load Data
   // =========================
 
   useEffect(() => {
 
-    fetchStocks()
+    fetchData()
 
   }, [])
 
   // =========================
-  // Fetch Stock API
+  // Fetch APIs
   // =========================
 
-  const fetchStocks = async () => {
+  const fetchData = async () => {
 
     try {
+
+      // =========================
+      // Stock APIs
+      // =========================
 
       const appleResponse =
         await API.get('/stock/AAPL')
@@ -76,6 +83,27 @@ export default function Dashboard() {
 
       setNvidiaStock(
         nvidiaResponse.data
+      )
+
+      // =========================
+      // Portfolio API
+      // =========================
+
+      const portfolioResponse =
+        await API.get('/portfolio', {
+
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+
+        })
+
+      setPortfolio(
+        portfolioResponse.data.holdings
+      )
+
+      setWalletBalance(
+        portfolioResponse.data.wallet_balance
       )
 
     } catch (error) {
@@ -109,6 +137,7 @@ export default function Dashboard() {
         {/* Top Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
 
+          {/* Wallet */}
           <div className="bg-slate-800 p-6 rounded-2xl shadow-lg">
 
             <h2 className="text-slate-400 text-lg">
@@ -116,23 +145,25 @@ export default function Dashboard() {
             </h2>
 
             <p className="text-3xl font-bold mt-3">
-              ₹{wallet}
+              ₹{walletBalance.toFixed(2)}
             </p>
 
           </div>
 
+          {/* Portfolio */}
           <div className="bg-slate-800 p-6 rounded-2xl shadow-lg">
 
             <h2 className="text-slate-400 text-lg">
-              Portfolio Value
+              Portfolio Holdings
             </h2>
 
             <p className="text-3xl font-bold mt-3">
-              ₹124500
+              {portfolio.length}
             </p>
 
           </div>
 
+          {/* Profit */}
           <div className="bg-slate-800 p-6 rounded-2xl shadow-lg">
 
             <h2 className="text-slate-400 text-lg">
@@ -140,19 +171,20 @@ export default function Dashboard() {
             </h2>
 
             <p className="text-3xl font-bold text-green-400 mt-3">
-              +24.5%
+              Live
             </p>
 
           </div>
 
+          {/* Trades */}
           <div className="bg-slate-800 p-6 rounded-2xl shadow-lg">
 
             <h2 className="text-slate-400 text-lg">
-              Total Trades
+              Market Status
             </h2>
 
-            <p className="text-3xl font-bold mt-3">
-              42
+            <p className="text-3xl font-bold text-green-400 mt-3">
+              Active
             </p>
 
           </div>
@@ -162,7 +194,7 @@ export default function Dashboard() {
         {/* Main Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-          {/* Trending Stocks */}
+          {/* Live Stocks */}
           <div className="bg-slate-800 rounded-2xl p-6">
 
             <h2 className="text-2xl font-bold mb-6">
@@ -262,7 +294,7 @@ export default function Dashboard() {
 
           </div>
 
-          {/* Portfolio */}
+          {/* Portfolio Holdings */}
           <div className="bg-slate-800 rounded-2xl p-6">
 
             <h2 className="text-2xl font-bold mb-6">
@@ -271,45 +303,34 @@ export default function Dashboard() {
 
             <div className="space-y-4">
 
-              <div className="bg-slate-700 rounded-xl p-4">
+              {
+                portfolio.map((stock, index) => (
 
-                <div className="flex justify-between">
+                  <div
+                    key={index}
+                    className="bg-slate-700 rounded-xl p-4"
+                  >
 
-                  <h3 className="font-bold">
-                    AAPL
-                  </h3>
+                    <div className="flex justify-between">
 
-                  <p>
-                    10 Shares
-                  </p>
+                      <h3 className="font-bold">
+                        {stock.symbol}
+                      </h3>
 
-                </div>
+                      <p>
+                        {stock.quantity} Shares
+                      </p>
 
-                <p className="text-green-400 mt-2">
-                  +₹3500 Profit
-                </p>
+                    </div>
 
-              </div>
+                    <p className="text-green-400 mt-2">
+                      Avg Price: ${stock.average_price}
+                    </p>
 
-              <div className="bg-slate-700 rounded-xl p-4">
+                  </div>
 
-                <div className="flex justify-between">
-
-                  <h3 className="font-bold">
-                    TSLA
-                  </h3>
-
-                  <p>
-                    5 Shares
-                  </p>
-
-                </div>
-
-                <p className="text-red-400 mt-2">
-                  -₹1200 Loss
-                </p>
-
-              </div>
+                ))
+              }
 
             </div>
 
