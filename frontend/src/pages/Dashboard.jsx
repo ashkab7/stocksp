@@ -1,7 +1,14 @@
 import { Navigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+
 import Navbar from '../components/Navbar'
+import API from '../services/api'
 
 export default function Dashboard() {
+
+  // =========================
+  // Authentication Check
+  // =========================
 
   const token = localStorage.getItem('token')
 
@@ -9,10 +16,74 @@ export default function Dashboard() {
     return <Navigate to="/login" />
   }
 
-  const username = localStorage.getItem('username')
+  // =========================
+  // Local Storage Data
+  // =========================
+
+  const username =
+    localStorage.getItem('username')
 
   const wallet =
     localStorage.getItem('wallet_balance')
+
+  // =========================
+  // Stock State
+  // =========================
+
+  const [appleStock, setAppleStock] =
+    useState(null)
+
+  const [teslaStock, setTeslaStock] =
+    useState(null)
+
+  const [nvidiaStock, setNvidiaStock] =
+    useState(null)
+
+  // =========================
+  // Fetch Stocks On Load
+  // =========================
+
+  useEffect(() => {
+
+    fetchStocks()
+
+  }, [])
+
+  // =========================
+  // Fetch Stock API
+  // =========================
+
+  const fetchStocks = async () => {
+
+    try {
+
+      const appleResponse =
+        await API.get('/stock/AAPL')
+
+      const teslaResponse =
+        await API.get('/stock/TSLA')
+
+      const nvidiaResponse =
+        await API.get('/stock/NVDA')
+
+      setAppleStock(
+        appleResponse.data
+      )
+
+      setTeslaStock(
+        teslaResponse.data
+      )
+
+      setNvidiaStock(
+        nvidiaResponse.data
+      )
+
+    } catch (error) {
+
+      console.log(error)
+
+    }
+  }
 
   return (
 
@@ -38,7 +109,6 @@ export default function Dashboard() {
         {/* Top Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
 
-          {/* Wallet */}
           <div className="bg-slate-800 p-6 rounded-2xl shadow-lg">
 
             <h2 className="text-slate-400 text-lg">
@@ -51,7 +121,6 @@ export default function Dashboard() {
 
           </div>
 
-          {/* Portfolio */}
           <div className="bg-slate-800 p-6 rounded-2xl shadow-lg">
 
             <h2 className="text-slate-400 text-lg">
@@ -64,7 +133,6 @@ export default function Dashboard() {
 
           </div>
 
-          {/* Profit */}
           <div className="bg-slate-800 p-6 rounded-2xl shadow-lg">
 
             <h2 className="text-slate-400 text-lg">
@@ -77,7 +145,6 @@ export default function Dashboard() {
 
           </div>
 
-          {/* Trades */}
           <div className="bg-slate-800 p-6 rounded-2xl shadow-lg">
 
             <h2 className="text-slate-400 text-lg">
@@ -99,15 +166,16 @@ export default function Dashboard() {
           <div className="bg-slate-800 rounded-2xl p-6">
 
             <h2 className="text-2xl font-bold mb-6">
-              Trending Stocks
+              Live Market Stocks
             </h2>
 
             <div className="space-y-4">
 
-              {/* Stock Card */}
+              {/* Apple */}
               <div className="bg-slate-700 rounded-xl p-4 flex justify-between items-center">
 
                 <div>
+
                   <h3 className="font-bold text-lg">
                     AAPL
                   </h3>
@@ -115,24 +183,28 @@ export default function Dashboard() {
                   <p className="text-slate-400">
                     Apple Inc.
                   </p>
+
                 </div>
 
                 <div className="text-right">
+
                   <p className="font-semibold">
-                    $210.54
+                    ${appleStock?.c}
                   </p>
 
                   <p className="text-green-400">
-                    +2.4%
+                    {appleStock?.dp}%
                   </p>
+
                 </div>
 
               </div>
 
-              {/* Stock Card */}
+              {/* Tesla */}
               <div className="bg-slate-700 rounded-xl p-4 flex justify-between items-center">
 
                 <div>
+
                   <h3 className="font-bold text-lg">
                     TSLA
                   </h3>
@@ -140,24 +212,28 @@ export default function Dashboard() {
                   <p className="text-slate-400">
                     Tesla
                   </p>
+
                 </div>
 
                 <div className="text-right">
+
                   <p className="font-semibold">
-                    $189.31
+                    ${teslaStock?.c}
                   </p>
 
                   <p className="text-red-400">
-                    -1.2%
+                    {teslaStock?.dp}%
                   </p>
+
                 </div>
 
               </div>
 
-              {/* Stock Card */}
+              {/* NVIDIA */}
               <div className="bg-slate-700 rounded-xl p-4 flex justify-between items-center">
 
                 <div>
+
                   <h3 className="font-bold text-lg">
                     NVDA
                   </h3>
@@ -165,16 +241,19 @@ export default function Dashboard() {
                   <p className="text-slate-400">
                     NVIDIA
                   </p>
+
                 </div>
 
                 <div className="text-right">
+
                   <p className="font-semibold">
-                    $910.10
+                    ${nvidiaStock?.c}
                   </p>
 
                   <p className="text-green-400">
-                    +5.8%
+                    {nvidiaStock?.dp}%
                   </p>
+
                 </div>
 
               </div>
@@ -236,7 +315,7 @@ export default function Dashboard() {
 
           </div>
 
-          {/* Market News */}
+          {/* News */}
           <div className="bg-slate-800 rounded-2xl p-6">
 
             <h2 className="text-2xl font-bold mb-6">

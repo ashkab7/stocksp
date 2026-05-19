@@ -2,6 +2,9 @@ from flask import Flask
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from database import db
+from models.user import User
+from models.holding import Holding
+from models.transaction import Transaction
 
 app = Flask(__name__)
 
@@ -23,10 +26,6 @@ app.register_blueprint(trade_bp)
 
 with app.app_context():
     db.create_all()
-@app.route('/')
-def home():
-    return {
-        "message": "StockSim Backend Running"
-    }
+
 if __name__ == '__main__':
     app.run(debug=True)
