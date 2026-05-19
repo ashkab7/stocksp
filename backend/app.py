@@ -5,7 +5,7 @@ from database import db
 
 app = Flask(__name__)
 
-app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:password@localhost/stocksim'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:stock123ka@localhost/stocksim'
 app.config['JWT_SECRET_KEY'] = 'supersecretkey'
 
 CORS(app)
@@ -23,6 +23,10 @@ app.register_blueprint(trade_bp)
 
 with app.app_context():
     db.create_all()
-
+@app.route('/')
+def home():
+    return {
+        "message": "StockSim Backend Running"
+    }
 if __name__ == '__main__':
     app.run(debug=True)
