@@ -6,22 +6,15 @@ API_KEY = 'd867n91r01qnvdehbu0gd867n91r01qnvdehbu10'
 
 
 def get_stock_price(symbol):
-    # Fallback to yfinance for Indian stocks since Finnhub free tier blocks them
-    if '.NS' in symbol or '.BO' in symbol:
-        try:
-            ticker = yf.Ticker(symbol)
-            info = ticker.fast_info
-            price = info.last_price
-            prev = info.previous_close
-            change = ((price - prev) / prev * 100) if prev else 0
-            return {'c': price, 'dp': change}
-        except Exception as e:
-            return {'c': 0, 'dp': 0}
-
-    # Use Finnhub for US stocks
-    url = f'https://finnhub.io/api/v1/quote?symbol={symbol}&token={API_KEY}'
-    response = requests.get(url)
-    return response.json()
+    try:
+        ticker = yf.Ticker(symbol)
+        info = ticker.fast_info
+        price = info.last_price
+        prev = info.previous_close
+        change = ((price - prev) / prev * 100) if prev else 0
+        return {'c': price, 'dp': change}
+    except Exception as e:
+        return {'c': 0, 'dp': 0}
 
 def search_stocks(query):
     try:
@@ -31,11 +24,10 @@ def search_stocks(query):
         data = response.json()
         results = []
         for quote in data.get('quotes', []):
-            if quote.get('quoteType') == 'EQUITY':
-                results.append({
-                    "symbol": quote.get("symbol"),
-                    "description": quote.get("longname") or quote.get("shortname")
-                })
+            results.append({
+                "symbol": quote.get("symbol"),
+                "description": quote.get("longname") or quote.get("shortname")
+            })
         return results
     except Exception as e:
         print("Search error:", e)
@@ -44,7 +36,7 @@ def search_stocks(query):
 def get_stock_history(symbol):
     try:
         ticker = yf.Ticker(symbol)
-        hist = ticker.history(period="6mo")
+        hist = ticker.history(period="max")
         data = []
         for date, row in hist.iterrows():
             data.append({

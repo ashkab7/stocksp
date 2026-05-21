@@ -1,12 +1,14 @@
 import { useEffect, useState, useRef } from "react";
 import axios from "axios";
-import { createChart, ColorType } from "lightweight-charts";
+import { createChart, ColorType, CandlestickSeries } from "lightweight-charts";
 
 export default function ChartModal({ symbol, onClose }) {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const chartContainerRef = useRef();
+
+  const isIndian = symbol.includes('.') || symbol.includes('.NS') || symbol.includes('.BO');
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -39,7 +41,7 @@ export default function ChartModal({ symbol, onClose }) {
     });
 
     // Create Candlestick Series!
-    const candlestickSeries = chart.addCandlestickSeries({
+    const candlestickSeries = chart.addSeries(CandlestickSeries, {
       upColor: '#22c55e', // green-500
       downColor: '#ef4444', // red-500
       borderVisible: false,
@@ -81,18 +83,29 @@ export default function ChartModal({ symbol, onClose }) {
 
         {/* CHART CONTAINER */}
         <div className="flex-1 w-full h-full p-6 relative">
-          {loading && (
-            <div className="absolute inset-0 flex items-center justify-center z-10 bg-slate-900">
-              <p className="text-slate-400 text-2xl animate-pulse">Loading chart data...</p>
-            </div>
+          {!isIndian ? (
+            <iframe 
+              src={`https://s.tradingview.com/widgetembed/?symbol=${symbol}&interval=D&theme=dark&style=1&toolbar_bg=f1f3f6&enable_publishing=false&hide_side_toolbar=false&allow_symbol_change=true&save_image=false`}
+              className="w-full h-full rounded-2xl border border-slate-700"
+              frameBorder="0"
+              allowFullScreen
+            />
+          ) : (
+            <>
+              {loading && (
+                <div className="absolute inset-0 flex items-center justify-center z-10 bg-slate-900 rounded-2xl">
+                  <p className="text-slate-400 text-2xl animate-pulse">Loading chart data...</p>
+                </div>
+              )}
+              {error && (
+                <div className="absolute inset-0 flex items-center justify-center z-10 bg-slate-900 rounded-2xl">
+                  <p className="text-red-400 text-2xl">Failed to load chart for {symbol}</p>
+                </div>
+              )}
+              
+              <div ref={chartContainerRef} className="w-full h-full" />
+            </>
           )}
-          {error && (
-            <div className="absolute inset-0 flex items-center justify-center z-10 bg-slate-900">
-              <p className="text-red-400 text-2xl">Failed to load chart for {symbol}</p>
-            </div>
-          )}
-          
-          <div ref={chartContainerRef} className="w-full h-full" />
         </div>
       </div>
     </div>
