@@ -26,7 +26,7 @@ export default function Transactions() {
     try {
 
       const response =
-        await API.get('/transactions', {
+        await API.get('/stock/transactions', {
 
           headers: {
             Authorization: `Bearer ${token}`

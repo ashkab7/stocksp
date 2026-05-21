@@ -9,7 +9,7 @@ from models.holding import Holding
 from models.user import User
 from models.transaction import Transaction
 
-from services.stock_service import get_stock_price
+from services.stock_service import get_stock_price, search_stocks, get_market_news, get_stock_history
 
 stock_bp = Blueprint('stock', __name__)
 
@@ -18,11 +18,42 @@ stock_bp = Blueprint('stock', __name__)
 # LIVE STOCK PRICE API
 # =========================================
 
-@stock_bp.route('/stock/<symbol>')
+@stock_bp.route('/<symbol>')
 def stock_price(symbol):
 
     data = get_stock_price(symbol)
 
+    return jsonify(data)
+
+
+# =========================================
+# SEARCH STOCKS
+# =========================================
+
+@stock_bp.route('/search/<query>')
+def search(query):
+    data = search_stocks(query)
+    return jsonify(data)
+
+
+# =========================================
+# HISTORICAL DATA
+# =========================================
+
+@stock_bp.route('/history/<symbol>')
+def history(symbol):
+    data = get_stock_history(symbol)
+    return jsonify(data)
+
+# =========================================
+# MARKET NEWS
+# =========================================
+
+@stock_bp.route('/news')
+def market_news():
+    from flask import request
+    region = request.args.get('region', 'US')
+    data = get_market_news(region)
     return jsonify(data)
 
 
@@ -46,19 +77,26 @@ def portfolio():
 
     for holding in holdings:
 
+        stock_data = get_stock_price(holding.stock_symbol)
+        current_price = stock_data.get('c', holding.average_price) if stock_data else holding.average_price
+
         portfolio_data.append({
 
             "symbol": holding.stock_symbol,
 
             "quantity": holding.quantity,
 
-            "average_price": holding.average_price
+            "average_price": holding.average_price,
+
+            "current_price": current_price
 
         })
 
     return jsonify({
 
         "wallet_balance": user.wallet_balance,
+
+        "initial_balance": user.initial_balance,
 
         "holdings": portfolio_data
 

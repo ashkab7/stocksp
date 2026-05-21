@@ -26,3 +26,8 @@ class User(db.Model):
         db.Float,
         default=100000
     )
+
+    initial_balance = db.Column(
+        db.Float,
+        default=100000
+    )

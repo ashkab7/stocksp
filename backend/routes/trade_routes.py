@@ -27,7 +27,7 @@ def buy_stock():
 
     data = request.get_json()
 
-    symbol = data.get('symbol')
+    symbol = data.get('stock_symbol')
     quantity = int(data.get('quantity'))
 
     stock_data = get_stock_price(symbol)
@@ -108,7 +108,7 @@ def sell_stock():
 
     data = request.get_json()
 
-    symbol = data.get('symbol')
+    symbol = data.get('stock_symbol')
     quantity = int(data.get('quantity'))
 
     holding = Holding.query.filter_by(

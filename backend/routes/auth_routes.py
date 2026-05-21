@@ -4,7 +4,9 @@ from database import db
 import bcrypt
 
 from flask_jwt_extended import (
-    create_access_token
+    create_access_token,
+    jwt_required,
+    get_jwt_identity
 )
 
 auth_bp = Blueprint('auth', __name__)
@@ -18,6 +20,7 @@ def register():
     username = data.get('username')
     email = data.get('email')
     password = data.get('password')
+    wallet_balance = float(data.get('wallet_balance', 100000))
 
     existing_user = User.query.filter_by(
         email=email
@@ -36,7 +39,9 @@ def register():
     new_user = User(
         username=username,
         email=email,
-        password_hash=hashed_password.decode('utf-8')
+        password_hash=hashed_password.decode('utf-8'),
+        wallet_balance=wallet_balance,
+        initial_balance=wallet_balance
     )
 
     db.session.add(new_user)
@@ -85,3 +90,25 @@ def login():
         "username": user.username,
         "wallet_balance": user.wallet_balance
     }), 200
+
+# UPDATE WALLET
+@auth_bp.route('/update-balance', methods=['POST'])
+@jwt_required()
+def update_balance():
+    user_id = int(get_jwt_identity())
+    data = request.get_json()
+    amount = float(data.get('amount', 0))
+    
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"message": "User not found"}), 404
+
+    user.wallet_balance += amount
+    user.initial_balance += amount
+    
+    if user.wallet_balance < 0:
+        return jsonify({"message": "Insufficient balance"}), 400
+        
+    db.session.commit()
+    
+    return jsonify({"message": "Balance updated successfully", "new_balance": user.wallet_balance}), 200

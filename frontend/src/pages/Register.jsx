@@ -9,6 +9,7 @@ export default function Register() {
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [walletBalance, setWalletBalance] = useState('100000')
 
   const handleRegister = async (e) => {
 
@@ -19,7 +20,8 @@ export default function Register() {
       await API.post('/register', {
         username,
         email,
-        password
+        password,
+        wallet_balance: parseFloat(walletBalance)
       })
 
       alert('Registration Successful')
@@ -97,6 +99,22 @@ export default function Register() {
                 setPassword(e.target.value)
               }
               placeholder="Enter password"
+              className="w-full p-4 rounded-xl bg-slate-700 text-white outline-none focus:ring-2 focus:ring-green-400"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-2 text-slate-300">
+              Initial Wallet Balance (₹)
+            </label>
+
+            <input
+              type="number"
+              value={walletBalance}
+              onChange={(e) =>
+                setWalletBalance(e.target.value)
+              }
+              placeholder="Enter initial balance"
               className="w-full p-4 rounded-xl bg-slate-700 text-white outline-none focus:ring-2 focus:ring-green-400"
             />
           </div>
