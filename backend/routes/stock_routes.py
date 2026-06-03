@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 
 from flask_jwt_extended import (
     jwt_required,
@@ -9,9 +9,25 @@ from models.holding import Holding
 from models.user import User
 from models.transaction import Transaction
 
-from services.stock_service import get_stock_price, search_stocks, get_market_news, get_stock_history
+from services.stock_service import (
+    get_stock_price,
+    get_stock_prices_batch,
+    search_stocks,
+    get_market_news,
+    get_stock_history,
+)
 
 stock_bp = Blueprint('stock', __name__)
+
+
+# =========================================
+# BATCH PRICES (must be before /<symbol>)
+# =========================================
+
+@stock_bp.route('/batch', methods=['POST'])
+def batch_prices():
+    symbols = request.json.get('symbols', []) if request.is_json else []
+    return jsonify(get_stock_prices_batch(symbols))
 
 
 # =========================================
@@ -42,7 +58,10 @@ def search(query):
 
 @stock_bp.route('/history/<symbol>')
 def history(symbol):
-    data = get_stock_history(symbol)
+    from flask import request
+    period = request.args.get('period', '2y')
+    interval = request.args.get('interval', '1d')
+    data = get_stock_history(symbol, period=period, interval=interval)
     return jsonify(data)
 
 # =========================================
@@ -78,7 +97,8 @@ def portfolio():
     for holding in holdings:
 
         stock_data = get_stock_price(holding.stock_symbol)
-        current_price = stock_data.get('c', holding.average_price) if stock_data else holding.average_price
+        live = stock_data.get('c') if stock_data else None
+        current_price = live if live and live > 0 else holding.average_price
 
         portfolio_data.append({
 

@@ -4,16 +4,21 @@ import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import ChartModal from "../components/ChartModal";
+import {
+  filterByRegion,
+  totalAccountStats,
+  holdingStats,
+  currencyForRegion,
+} from "../utils/portfolio";
+import { US_TRENDING, INDIA_TRENDING } from "../data/trendingStocks";
+
+const DASHBOARD_STOCK_COUNT = 5;
 
 export default function Dashboard() {
 
   const [walletBalance, setWalletBalance] = useState(0);
   const [initialBalance, setInitialBalance] = useState(0);
   const [updateBalanceAmount, setUpdateBalanceAmount] = useState("");
-  const [portfolioValue, setPortfolioValue] = useState(0);
-  const [totalCost, setTotalCost] = useState(0);
-  const [profitLoss, setProfitLoss] = useState(0);
-
   const [portfolio, setPortfolio] = useState([]);
 
   const [stocks, setStocks] = useState([]);
@@ -24,6 +29,8 @@ export default function Dashboard() {
   const [watchlist, setWatchlist] = useState([]);
   const [activeChart, setActiveChart] = useState(null);
   const [region, setRegion] = useState(localStorage.getItem('marketRegion') || 'US');
+  const [tradeModal, setTradeModal] = useState({ isOpen: false, type: "", stock: null });
+  const [tradeQuantity, setTradeQuantity] = useState("1");
 
   const username =
     localStorage.getItem("username") || "Trader";
@@ -47,32 +54,11 @@ export default function Dashboard() {
         }
       );
 
-      setWalletBalance(
-        response.data.wallet_balance || 0
+      setWalletBalance(response.data.wallet_balance || 0);
+      setInitialBalance(
+        response.data.initial_balance || response.data.wallet_balance || 0
       );
-      
-      const currentInitialBalance = response.data.initial_balance || response.data.wallet_balance || 0;
-      setInitialBalance(currentInitialBalance);
-
-      setPortfolio(
-        response.data.holdings || []
-      );
-
-      let totalValue = 0;
-      let totalCostBasis = 0;
-
-      response.data.holdings?.forEach(
-        (item) => {
-          totalValue += item.quantity * (item.current_price || item.average_price);
-          totalCostBasis += item.quantity * item.average_price;
-        }
-      );
-
-      setPortfolioValue(totalValue);
-      setTotalCost(totalCostBasis);
-      
-      const trueProfitLoss = (response.data.wallet_balance + totalValue) - currentInitialBalance;
-      setProfitLoss(trueProfitLoss);
+      setPortfolio(response.data.holdings || []);
 
     } catch (error) {
 
@@ -113,41 +99,52 @@ export default function Dashboard() {
   const fetchDefaultStocks = async () => {
     setIsLoading(true);
     setCurrentPage(1);
-    const region = localStorage.getItem('marketRegion') || 'US';
-    const defaultList = region === 'India' 
-      ? [
-          { symbol: "RELIANCE.NS", name: "Reliance Ind" },
-          { symbol: "TCS.NS", name: "TCS Ltd" },
-          { symbol: "INFY.NS", name: "Infosys Ltd" }
-        ]
-      : [
-          { symbol: "AAPL", name: "Apple Inc" },
-          { symbol: "TSLA", name: "Tesla Inc" },
-          { symbol: "NVDA", name: "NVIDIA Corp" }
-        ];
+    const region = localStorage.getItem("marketRegion") || "US";
+    const defaultList = (region === "India" ? INDIA_TRENDING : US_TRENDING).slice(
+      0,
+      DASHBOARD_STOCK_COUNT
+    );
     try {
-      const promises = defaultList.map(async (item) => {
-        try {
-          const response = await axios.get(`http://127.0.0.1:5000/stock/${item.symbol}`);
-          if (response.data && response.data.c) {
-            return {
-              symbol: item.symbol,
-              name: item.name,
-              price: response.data.c,
-              c: response.data.c,
-              dp: response.data.dp,
-              change: response.data.dp,
-            };
-          }
-        } catch (error) {
-          console.log("Error fetching", item.symbol, error);
+      let priceBySymbol = {};
+      try {
+        const res = await axios.post("http://127.0.0.1:5000/stock/batch", {
+          symbols: defaultList.map((i) => i.symbol),
+        });
+        res.data?.forEach((row) => {
+          priceBySymbol[row.symbol] = row;
+        });
+      } catch {
+        const fallback = await Promise.all(
+          defaultList.map(async (item) => {
+            try {
+              const r = await axios.get(`http://127.0.0.1:5000/stock/${item.symbol}`);
+              if (r.data?.c) return { symbol: item.symbol, ...r.data };
+            } catch {
+              return null;
+            }
+            return null;
+          })
+        );
+        fallback.filter(Boolean).forEach((row) => {
+          priceBySymbol[row.symbol] = row;
+        });
+      }
+      const results = defaultList.map((item) => {
+        const p = priceBySymbol[item.symbol];
+        if (!p?.c) {
+          return { symbol: item.symbol, name: item.name, c: null, dp: 0 };
         }
-        return null;
+        return {
+          symbol: item.symbol,
+          name: item.name,
+          c: Number(p.c),
+          dp: Number(p.dp) || 0,
+        };
       });
-      const results = await Promise.all(promises);
-      setStocks(results.filter(s => s !== null));
+      setStocks(results);
     } catch (err) {
       console.error("Failed to load default stocks", err);
+      setStocks(defaultList.map((item) => ({ ...item, c: null, dp: 0 })));
     } finally {
       setIsLoading(false);
     }
@@ -163,16 +160,17 @@ export default function Dashboard() {
       const res = await axios.get("http://127.0.0.1:5000/watchlist", {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setWatchlist(res.data);
+      setWatchlist(Array.isArray(res.data) ? res.data : []);
     } catch (e) {
       console.log("Watchlist fetch error");
+      setWatchlist([]);
     }
   };
 
   const toggleWatchlist = async (symbol) => {
     try {
       const token = localStorage.getItem("token");
-      const isWatched = watchlist.includes(symbol);
+      const isWatched = (watchlist || []).includes(symbol);
       const endpoint = isWatched ? "remove" : "add";
       await axios.post(`http://127.0.0.1:5000/watchlist/${endpoint}`, { symbol }, {
         headers: { Authorization: `Bearer ${token}` }
@@ -184,15 +182,13 @@ export default function Dashboard() {
     }
   };
 
-  // =====================================
-  // TRADE MODAL LOGIC
-  // =====================================
-
-  const [tradeModal, setTradeModal] = useState({ isOpen: false, type: "", stock: null });
-  const [tradeQuantity, setTradeQuantity] = useState("1");
-
   const openTradeModal = (stock, type) => {
-    setTradeModal({ isOpen: true, type: type === 'buy' ? 'Buy' : 'Sell', stock });
+    if (stock.c == null) {
+      toast.error("Price not loaded yet");
+      return;
+    }
+    const isBuy = String(type).toLowerCase() === "buy";
+    setTradeModal({ isOpen: true, type: isBuy ? "Buy" : "Sell", stock });
     setTradeQuantity("1");
   };
 
@@ -213,7 +209,7 @@ export default function Dashboard() {
         {
           stock_symbol: stock.symbol,
           quantity: parseInt(tradeQuantity),
-          price: stock.price || stock.c,
+          price: stock.c,
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -239,7 +235,13 @@ export default function Dashboard() {
           res.data.map(async (resItem) => {
             try {
               const response = await axios.get(`http://127.0.0.1:5000/stock/${resItem.symbol}`);
-              return { ...response.data, symbol: resItem.symbol, name: resItem.description };
+              if (!response.data?.c) return null;
+              return {
+                symbol: resItem.symbol,
+                name: resItem.description,
+                c: response.data.c,
+                dp: response.data.dp,
+              };
             } catch (err) {
               return null;
             }
@@ -281,10 +283,17 @@ export default function Dashboard() {
     }
   }, [searchSymbol]);
 
-  const profitLossPercentage = initialBalance > 0 ? (profitLoss / initialBalance) * 100 : 0;
-
-  const filteredPortfolio = portfolio?.filter(item => region === 'India' ? item.symbol.includes('.') : !item.symbol.includes('.'));
-  const filteredWatchlist = watchlist?.filter(sym => region === 'India' ? sym.includes('.') : !sym.includes('.'));
+  const filteredPortfolio = filterByRegion(portfolio, region);
+  const filteredWatchlist = (watchlist || []).filter((sym) => {
+    const s = typeof sym === "string" ? sym : sym?.symbol || "";
+    return region === "India" ? s.includes(".") : !s.includes(".");
+  });
+  const { portfolioValue, profitLoss, profitLossPercent } = totalAccountStats(
+    walletBalance,
+    filteredPortfolio,
+    initialBalance
+  );
+  const currencySign = currencyForRegion(region);
 
   return (
 
@@ -316,7 +325,7 @@ export default function Dashboard() {
 
           <div className="bg-slate-800 rounded-3xl p-6">
             <p className="text-slate-400 text-lg mb-2">Wallet Balance</p>
-            <h2 className="text-4xl font-bold mb-4">₹{walletBalance.toFixed(2)}</h2>
+            <h2 className="text-4xl font-bold mb-4">{currencySign}{walletBalance.toFixed(2)}</h2>
             <div className="flex gap-2">
               <input 
                 type="number" 
@@ -331,17 +340,17 @@ export default function Dashboard() {
           </div>
 
           <div className="bg-slate-800 rounded-3xl p-6">
-            <p className="text-slate-400 text-lg mb-2">Portfolio Value</p>
-            <h2 className="text-4xl font-bold">₹{portfolioValue.toFixed(2)}</h2>
+            <p className="text-slate-400 text-lg mb-2">Portfolio Value ({region})</p>
+            <h2 className="text-4xl font-bold">{currencySign}{portfolioValue.toFixed(2)}</h2>
           </div>
 
           <div className="bg-slate-800 rounded-3xl p-6">
-            <p className="text-slate-400 text-lg mb-2">Profit / Loss</p>
+            <p className="text-slate-400 text-lg mb-2">Total Profit / Loss ({region})</p>
             <h2 className={`text-4xl font-bold ${profitLoss >= 0 ? "text-green-400" : "text-red-400"}`}>
-              {profitLoss >= 0 ? "+" : ""}₹{profitLoss.toFixed(2)}
+              {profitLoss >= 0 ? "+" : ""}{currencySign}{profitLoss.toFixed(2)}
             </h2>
             <p className={`text-xl mt-1 font-semibold ${profitLoss >= 0 ? "text-green-400" : "text-red-400"}`}>
-              ({profitLoss >= 0 ? "+" : ""}{profitLossPercentage.toFixed(2)}%)
+              ({profitLoss >= 0 ? "+" : ""}{profitLossPercent.toFixed(2)}%)
             </p>
           </div>
 
@@ -360,22 +369,22 @@ export default function Dashboard() {
         </div>
 
         {/* MAIN GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-6">
 
           {/* STOCKS */}
-          <div className="lg:col-span-2 bg-slate-800 rounded-3xl p-6">
-            <h2 className="text-3xl font-bold mb-6">Live Market Stocks</h2>
+          <div className="bg-slate-800 rounded-2xl p-5">
+            <h2 className="text-xl font-bold mb-4">Live Market Stocks</h2>
 
             {/* SEARCH */}
-            <div className="flex gap-4 mb-8">
+            <div className="flex gap-3 mb-4">
               <input 
                 type="text" 
                 placeholder="Search stocks (e.g., AAPL)" 
                 value={searchSymbol}
                 onChange={(e) => setSearchSymbol(e.target.value)}
-                className="flex-1 bg-slate-700 border border-slate-600 rounded-2xl px-4 py-3 outline-none focus:border-green-500 transition text-lg"
+                className="flex-1 bg-slate-700 border border-slate-600 rounded-xl px-3 py-2 outline-none focus:border-green-500 transition text-sm"
               />
-              <button onClick={handleSearch} className="bg-green-500 hover:bg-green-600 px-6 rounded-2xl font-bold text-lg">
+              <button onClick={handleSearch} className="bg-green-500 hover:bg-green-600 px-4 rounded-xl font-bold text-sm">
                 Search
               </button>
             </div>
@@ -385,55 +394,42 @@ export default function Dashboard() {
               <p className="text-slate-400 text-2xl">Loading market data...</p>
             ) : (
               <div className="space-y-4">
-                {stocks.slice((currentPage - 1) * 6, currentPage * 6).map((stock, index) => {
-                  const isIndian = stock.symbol.includes('.') || stock.symbol.includes('.NS') || stock.symbol.includes('.BO');
+                {stocks.slice((currentPage - 1) * DASHBOARD_STOCK_COUNT, currentPage * DASHBOARD_STOCK_COUNT).map((stock, index) => {
+                  const isIndian = stock.symbol.includes('.');
                   const currencySign = isIndian ? "₹" : "$";
-                  const symbolFontSize = "text-xl md:text-2xl font-bold";
-                  const priceFontSize = "text-xl md:text-2xl font-bold";
                   return (
-                    <div key={index} className="bg-slate-700 border border-slate-600 rounded-2xl p-4 flex flex-col justify-between hover:border-slate-500 transition min-w-0">
-                      <div className="flex justify-between items-start mb-6 gap-2">
-                        <div className="min-w-0 flex-1">
-                          <h3 className={`${symbolFontSize} mb-1 flex items-center gap-1.5 truncate`}>
-                            <span className="truncate">{stock.symbol}</span>
-                            <button 
-                              onClick={() => toggleWatchlist(stock.symbol)} 
-                              className="text-base hover:scale-110 transition -mt-0.5 outline-none shrink-0"
-                            >
-                              {watchlist.includes(stock.symbol) ? "⭐" : "☆"}
-                            </button>
-                          </h3>
-                          <p className="text-slate-400 mt-1 text-sm truncate">{stock.name}</p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className={`${priceFontSize}`}>{currencySign}{stock.price?.toFixed(2)}</p>
-                          <p className={`text-xs md:text-sm mt-1 font-semibold ${stock.change >= 0 ? "text-green-400" : "text-red-400"}`}>
-                            {stock.change >= 0 ? "▲" : "▼"} {Math.abs(stock.change || 0).toFixed(2)}%
-                          </p>
-                        </div>
+                    <div key={index} className="bg-slate-700 border border-slate-600 rounded-xl p-3 flex justify-between items-center gap-3 hover:border-slate-500 transition min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-base font-bold flex items-center gap-1 truncate">
+                          <span className="truncate">{stock.symbol}</span>
+                          <button 
+                            onClick={() => toggleWatchlist(stock.symbol)} 
+                            className="text-sm hover:scale-110 transition outline-none shrink-0"
+                          >
+                            {watchlist.includes(stock.symbol) ? "⭐" : "☆"}
+                          </button>
+                        </h3>
+                        <p className="text-slate-400 text-xs truncate">{stock.name}</p>
                       </div>
-
-                    {/* GRAPH */}
-                    <div className="mt-2">
-                      <button 
-                        onClick={() => setActiveChart(stock.symbol)}
-                        className="w-full bg-slate-800 border border-slate-600 hover:border-slate-500 hover:bg-slate-700 transition py-2 rounded-xl text-slate-300 font-semibold text-sm flex items-center justify-center gap-2"
-                      >
-                        <span>📊</span> View Chart
-                      </button>
-                    </div>
-
-                    {/* BUTTONS */}
-                    <div className="flex gap-3 mt-4">
-                      <button onClick={() => openTradeModal(stock, 'Buy')} className="flex-1 bg-green-500/10 text-green-400 border border-green-500/50 hover:bg-green-500 hover:text-slate-900 py-2 rounded-xl font-bold text-sm transition">Buy</button>
-                      <button onClick={() => openTradeModal(stock, 'Sell')} className="flex-1 bg-red-500/10 text-red-400 border border-red-500/50 hover:bg-red-500 hover:text-slate-900 py-2 rounded-xl font-bold text-sm transition">Sell</button>
-                    </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-base font-bold">
+                          {stock.c != null ? `${currencySign}${Number(stock.c).toFixed(2)}` : "—"}
+                        </p>
+                        <p className={`text-xs font-semibold ${(stock.dp ?? 0) >= 0 ? "text-green-400" : "text-red-400"}`}>
+                          {(stock.dp ?? 0) >= 0 ? "▲" : "▼"} {Math.abs(stock.dp ?? 0).toFixed(2)}%
+                        </p>
+                      </div>
+                      <div className="flex gap-1.5 shrink-0">
+                        <button onClick={() => setActiveChart(stock.symbol)} className="bg-slate-800 hover:bg-slate-600 px-2 py-1 rounded-lg text-xs" title="Chart">📊</button>
+                        <button onClick={() => openTradeModal(stock, 'Buy')} className="bg-green-500/20 text-green-400 hover:bg-green-500 hover:text-slate-900 px-2 py-1 rounded-lg text-xs font-bold">Buy</button>
+                        <button onClick={() => openTradeModal(stock, 'Sell')} className="bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-slate-900 px-2 py-1 rounded-lg text-xs font-bold">Sell</button>
+                      </div>
                     </div>
                   );
                 })}
 
                 {/* PAGINATION BUTTONS */}
-                {Math.ceil(stocks.length / 6) > 1 && (
+                {Math.ceil(stocks.length / DASHBOARD_STOCK_COUNT) > 1 && (
                   <div className="flex justify-center items-center gap-6 mt-8">
                     <button 
                       onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
@@ -442,10 +438,10 @@ export default function Dashboard() {
                     >
                       ← Prev
                     </button>
-                    <span className="text-slate-400 font-bold">Page {currentPage} of {Math.ceil(stocks.length / 6)}</span>
+                    <span className="text-slate-400 font-bold">Page {currentPage} of {Math.ceil(stocks.length / DASHBOARD_STOCK_COUNT)}</span>
                     <button 
-                      onClick={() => setCurrentPage(p => Math.min(Math.ceil(stocks.length / 6), p + 1))}
-                      disabled={currentPage === Math.ceil(stocks.length / 6)}
+                      onClick={() => setCurrentPage(p => Math.min(Math.ceil(stocks.length / DASHBOARD_STOCK_COUNT), p + 1))}
+                      disabled={currentPage === Math.ceil(stocks.length / DASHBOARD_STOCK_COUNT)}
                       className="bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-4 py-2 rounded-full font-bold transition"
                     >
                       Next →
@@ -456,46 +452,70 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* PORTFOLIO */}
-          <div className="bg-slate-800 rounded-3xl p-6">
-            <h2 className="text-3xl font-bold mb-6">Portfolio Holdings</h2>
+          {/* PORTFOLIO + WATCHLIST side by side */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+          <div className="bg-slate-800 rounded-2xl p-5">
+            <h2 className="text-xl font-bold mb-4">Portfolio Holdings</h2>
             <div className="space-y-4">
               {filteredPortfolio?.length > 0 ? (
-                filteredPortfolio.map((item, index) => (
-                  <div key={index} className="bg-slate-700 rounded-2xl p-4 flex justify-between">
-                    <div>
-                      <h3 className="text-xl font-bold">{item.symbol}</h3>
-                      <p className="text-slate-400 mt-2 text-sm">Avg: {item.symbol.includes('.') ? '₹' : '$'}{item.average_price}</p>
-                      <p className="text-green-400 mt-1 text-sm">Live: {item.symbol.includes('.') ? '₹' : '$'}{item.current_price?.toFixed(2)}</p>
+                filteredPortfolio.map((item, index) => {
+                  const { price, totalValue, profitLoss: pl, profitLossPercent: plPct } = holdingStats(item);
+                  const isProfit = pl >= 0;
+                  return (
+                  <div key={index} className="bg-slate-700 rounded-2xl p-4">
+                    <div className="flex justify-between items-start mb-2">
+                      <h3 className="text-lg font-bold">{item.symbol}</h3>
+                      <span className="text-sm text-slate-400">{item.quantity} shares</span>
                     </div>
-                    <div className="text-base font-bold">
-                      {item.quantity} Shares
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div>
+                        <p className="text-slate-500">Avg Cost</p>
+                        <p>{currencySign}{Number(item.average_price || 0).toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-slate-500">Current Price</p>
+                        <p>{currencySign}{Number(price || 0).toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-slate-500">Total Value</p>
+                        <p className="font-semibold">{currencySign}{Number(totalValue || 0).toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-slate-500">Total P/L</p>
+                        <p className={`font-semibold ${isProfit ? "text-green-400" : "text-red-400"}`}>
+                          {isProfit ? "+" : ""}{currencySign}{Number(pl || 0).toFixed(2)} ({isProfit ? "+" : ""}{Number(plPct || 0).toFixed(2)}%)
+                        </p>
+                      </div>
                     </div>
                   </div>
-                ))
+                  );
+                })
               ) : (
                 <p className="text-slate-400 text-lg">No {region === 'India' ? 'Indian' : 'US'} holdings yet</p>
               )}
             </div>
           </div>
 
-          {/* WATCHLIST */}
-          <div className="bg-slate-800 rounded-3xl p-6">
-            <h2 className="text-3xl font-bold mb-6">My Watchlist</h2>
+          <div className="bg-slate-800 rounded-2xl p-5">
+            <h2 className="text-xl font-bold mb-4">My Watchlist</h2>
             <div className="space-y-4">
               {filteredWatchlist?.length > 0 ? (
                 filteredWatchlist.map((sym, index) => {
-                  const stockInfo = stocks.find(s => s.symbol === sym);
+                  const symStr = typeof sym === "string" ? sym : sym?.symbol || "";
+                  const stockInfo = stocks.find((s) => s.symbol === symStr);
+                  const sign = symStr.includes(".") ? "₹" : "$";
                   return (
-                    <div key={index} className="bg-slate-700 rounded-2xl p-4 flex justify-between items-center">
+                    <div key={symStr || index} className="bg-slate-700 rounded-2xl p-4 flex justify-between items-center">
                       <div>
-                        <h3 className="text-xl font-bold">{sym}</h3>
+                        <h3 className="text-xl font-bold">{symStr}</h3>
                         <p className="text-slate-400 text-sm mt-1">{stockInfo ? stockInfo.name : ""}</p>
                       </div>
                       <div className="text-right flex gap-3 items-center">
-                        {stockInfo && <p className="font-bold">{sym.includes('.') ? '₹' : '$'}{stockInfo.price?.toFixed(2)}</p>}
+                        {stockInfo?.c != null && (
+                          <p className="font-bold">{sign}{Number(stockInfo.c).toFixed(2)}</p>
+                        )}
                         <button 
-                          onClick={() => toggleWatchlist(sym)} 
+                          onClick={() => toggleWatchlist(symStr)} 
                           className="text-slate-400 hover:text-red-400 transition ml-2 text-xl"
                         >
                           ✕
@@ -509,6 +529,7 @@ export default function Dashboard() {
               )}
             </div>
           </div>
+          </div>
 
         </div>
 
@@ -521,7 +542,7 @@ export default function Dashboard() {
             <h2 className="text-3xl font-bold mb-2">
               {tradeModal.type} {tradeModal.stock.symbol}
             </h2>
-            <p className="text-slate-400 mb-6">Current Price: {tradeModal.stock.symbol.includes('.') ? '₹' : '$'}{tradeModal.stock.price?.toFixed(2)}</p>
+            <p className="text-slate-400 mb-6">Current Price: {tradeModal.stock.symbol.includes('.') ? '₹' : '$'}{tradeModal.stock.c?.toFixed(2)}</p>
             
             <label className="block text-slate-300 mb-2">Quantity</label>
             <input

@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import Navbar from "../components/Navbar";
+import {
+  filterByRegion,
+  totalAccountStats,
+  holdingStats,
+  currencyForRegion,
+} from "../utils/portfolio";
 
 export default function Portfolio() {
   const [portfolio, setPortfolio] = useState([]);
@@ -17,7 +23,9 @@ export default function Portfolio() {
         headers: { Authorization: `Bearer ${token}` },
       });
       setWalletBalance(response.data.wallet_balance || 0);
-      setInitialBalance(response.data.initial_balance || response.data.wallet_balance || 0);
+      setInitialBalance(
+        response.data.initial_balance || response.data.wallet_balance || 0
+      );
       setPortfolio(response.data.holdings || []);
     } catch (error) {
       console.log(error);
@@ -36,13 +44,14 @@ export default function Portfolio() {
     return () => window.removeEventListener('regionChange', handleRegion);
   }, []);
 
-  const filteredPortfolio = portfolio.filter(item => region === 'India' ? item.symbol.includes('.') : !item.symbol.includes('.'));
-  const totalPortfolioValue = filteredPortfolio.reduce((acc, item) => acc + (item.quantity * (item.current_price || item.average_price)), 0);
-  
-  const overallProfitLoss = (walletBalance + totalPortfolioValue) - initialBalance;
-  const overallProfitLossPercentage = initialBalance > 0 ? (overallProfitLoss / initialBalance) * 100 : 0;
+  const filteredPortfolio = filterByRegion(portfolio, region);
+  const {
+    portfolioValue: totalPortfolioValue,
+    profitLoss: overallProfitLoss,
+    profitLossPercent: overallProfitLossPercentage,
+  } = totalAccountStats(walletBalance, filteredPortfolio, initialBalance);
   const isOverallProfit = overallProfitLoss >= 0;
-  const currencySign = region === 'India' ? '₹' : '$';
+  const currencySign = currencyForRegion(region);
 
   return (
     <div className="min-h-screen bg-[#020617] text-white">
@@ -55,11 +64,11 @@ export default function Portfolio() {
         {!isLoading && filteredPortfolio.length > 0 && (
           <div className="bg-slate-800 rounded-3xl p-8 mb-10 flex flex-col md:flex-row justify-between items-center border border-slate-700">
             <div>
-              <p className="text-slate-400 text-lg mb-2">Total Portfolio Value</p>
+              <p className="text-slate-400 text-lg mb-2">Portfolio Value ({region})</p>
               <h2 className="text-5xl font-bold">{currencySign}{totalPortfolioValue.toFixed(2)}</h2>
             </div>
             <div className="text-right mt-6 md:mt-0">
-              <p className="text-slate-400 text-lg mb-2">Total Profit / Loss</p>
+              <p className="text-slate-400 text-lg mb-2">Total Profit / Loss ({region})</p>
               <h2 className={`text-5xl font-bold ${isOverallProfit ? "text-green-400" : "text-red-400"}`}>
                 {isOverallProfit ? "+" : ""}{currencySign}{overallProfitLoss.toFixed(2)}
               </h2>
@@ -80,11 +89,7 @@ export default function Portfolio() {
         ) : (
           <div className="grid grid-cols-1 gap-6">
             {filteredPortfolio.map((item, index) => {
-              const currentPrice = item.current_price || item.average_price;
-              const totalCost = item.quantity * item.average_price;
-              const currentValue = item.quantity * currentPrice;
-              const profitLoss = currentValue - totalCost;
-              const profitLossPercentage = totalCost > 0 ? (profitLoss / totalCost) * 100 : 0;
+              const { price: currentPrice, totalValue: currentValue, totalCost, profitLoss, profitLossPercent: profitLossPercentage } = holdingStats(item);
               const isProfit = profitLoss >= 0;
 
               return (
@@ -94,24 +99,24 @@ export default function Portfolio() {
                     <h3 className="text-4xl font-bold mb-2">{item.symbol}</h3>
                     <div className="text-slate-400 text-lg">
                       <span className="mr-6">Shares: <strong className="text-white">{item.quantity}</strong></span>
-                      <span>Avg Cost: <strong className="text-white">{currencySign}{item.average_price.toFixed(2)}</strong></span>
+                      <span>Avg Cost: <strong className="text-white">{currencySign}{Number(item.average_price || 0).toFixed(2)}</strong></span>
                     </div>
                   </div>
 
                   <div className="flex-1 flex justify-around text-center w-full md:w-auto">
                     <div>
-                      <p className="text-slate-400 mb-1">Live Price</p>
-                      <p className="text-2xl font-bold">{currencySign}{currentPrice.toFixed(2)}</p>
+                      <p className="text-slate-400 mb-1">Current Price</p>
+                      <p className="text-2xl font-bold">{currencySign}{Number(currentPrice || 0).toFixed(2)}</p>
                     </div>
                     <div>
                       <p className="text-slate-400 mb-1">Total Value</p>
-                      <p className="text-2xl font-bold">{currencySign}{currentValue.toFixed(2)}</p>
+                      <p className="text-2xl font-bold">{currencySign}{Number(currentValue || 0).toFixed(2)}</p>
                     </div>
                     <div>
                       <p className="text-slate-400 mb-1">Total P/L</p>
                       <p className={`text-2xl font-bold ${isProfit ? "text-green-400" : "text-red-400"}`}>
-                        {isProfit ? "+" : ""}{currencySign}{profitLoss.toFixed(2)} 
-                        <span className="text-lg ml-2">({isProfit ? "+" : ""}{profitLossPercentage.toFixed(2)}%)</span>
+                        {isProfit ? "+" : ""}{currencySign}{Number(profitLoss || 0).toFixed(2)} 
+                        <span className="text-lg ml-2">({isProfit ? "+" : ""}{Number(profitLossPercentage || 0).toFixed(2)}%)</span>
                       </p>
                     </div>
                   </div>

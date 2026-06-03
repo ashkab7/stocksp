@@ -1,6 +1,7 @@
 import requests
 import yfinance as yf
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 API_KEY = 'd867n91r01qnvdehbu0gd867n91r01qnvdehbu10'
 
@@ -15,6 +16,29 @@ def get_stock_price(symbol):
         return {'c': price, 'dp': change}
     except Exception as e:
         return {'c': 0, 'dp': 0}
+
+
+def get_stock_prices_batch(symbols):
+    """Fetch prices for multiple symbols in parallel (used for one page at a time)."""
+    if not symbols:
+        return []
+    results = []
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        futures = {executor.submit(get_stock_price, sym): sym for sym in symbols}
+        for future in as_completed(futures):
+            sym = futures[future]
+            try:
+                data = future.result()
+                price = data.get('c')
+                if price and price > 0:
+                    results.append({
+                        'symbol': sym,
+                        'c': price,
+                        'dp': data.get('dp', 0),
+                    })
+            except Exception:
+                pass
+    return results
 
 def search_stocks(query):
     try:
@@ -33,19 +57,29 @@ def search_stocks(query):
         print("Search error:", e)
         return []
 
-def get_stock_history(symbol):
+def _format_bar_time(dt, interval):
+    if interval in ("1d", "1wk", "1mo", "5d"):
+        return dt.strftime("%Y-%m-%d")
+    ts = dt.timestamp()
+    return int(ts)
+
+
+def get_stock_history(symbol, period="2y", interval="1d"):
     try:
         ticker = yf.Ticker(symbol)
-        hist = ticker.history(period="max")
+        hist = ticker.history(period=period, interval=interval)
+        if hist.empty:
+            return []
         data = []
         for date, row in hist.iterrows():
+            vol = row.get("Volume", 0)
             data.append({
-                "time": date.strftime("%Y-%m-%d"),
-                "open": float(row["Open"]),
-                "high": float(row["High"]),
-                "low": float(row["Low"]),
-                "close": float(row["Close"]),
-                "value": float(row["Close"])
+                "time": _format_bar_time(date, interval),
+                "open": round(float(row["Open"]), 4),
+                "high": round(float(row["High"]), 4),
+                "low": round(float(row["Low"]), 4),
+                "close": round(float(row["Close"]), 4),
+                "volume": int(vol) if vol == vol else 0,
             })
         return data
     except Exception as e:
