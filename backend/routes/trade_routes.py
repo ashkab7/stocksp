@@ -13,7 +13,44 @@ from database import db
 
 from services.stock_service import get_stock_price
 
+import math
+
 trade_bp = Blueprint('trade', __name__)
+
+
+def _parse_trade_request():
+    """Return (symbol, quantity, error_response). quantity must be a whole number >= 1."""
+    data = request.get_json(silent=True) or {}
+
+    symbol = str(data.get('stock_symbol') or '').strip()
+    if not symbol:
+        return None, None, (jsonify({"message": "Stock symbol is required"}), 400)
+
+    raw_qty = data.get('quantity')
+    try:
+        quantity = int(raw_qty)
+    except (TypeError, ValueError):
+        return None, None, (jsonify({"message": "Quantity must be a whole number"}), 400)
+
+    if isinstance(raw_qty, float) and raw_qty != quantity:
+        return None, None, (jsonify({"message": "Quantity must be a whole number"}), 400)
+
+    if quantity < 1:
+        return None, None, (jsonify({"message": "Quantity must be at least 1"}), 400)
+
+    return symbol, quantity, None
+
+
+def _live_price(symbol):
+    """Return a usable live price, or None if the symbol has no valid quote."""
+    price = (get_stock_price(symbol) or {}).get('c')
+    try:
+        price = float(price)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(price) or price <= 0:
+        return None
+    return price
 
 # =========================================
 # BUY STOCK
@@ -25,14 +62,16 @@ def buy_stock():
 
     user_id = int(get_jwt_identity())
 
-    data = request.get_json()
+    symbol, quantity, error = _parse_trade_request()
+    if error:
+        return error
 
-    symbol = data.get('stock_symbol')
-    quantity = int(data.get('quantity'))
+    current_price = _live_price(symbol)
 
-    stock_data = get_stock_price(symbol)
-
-    current_price = stock_data['c']
+    if current_price is None:
+        return jsonify({
+            "message": f"Could not get a live price for {symbol}"
+        }), 400
 
     total_cost = current_price * quantity
 
@@ -106,10 +145,9 @@ def sell_stock():
 
     user_id = int(get_jwt_identity())
 
-    data = request.get_json()
-
-    symbol = data.get('stock_symbol')
-    quantity = int(data.get('quantity'))
+    symbol, quantity, error = _parse_trade_request()
+    if error:
+        return error
 
     holding = Holding.query.filter_by(
         user_id=user_id,
@@ -128,9 +166,12 @@ def sell_stock():
             "message": "Not enough shares"
         }), 400
 
-    stock_data = get_stock_price(symbol)
+    current_price = _live_price(symbol)
 
-    current_price = stock_data['c']
+    if current_price is None:
+        return jsonify({
+            "message": f"Could not get a live price for {symbol}"
+        }), 400
 
     total_value = current_price * quantity
 

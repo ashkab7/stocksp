@@ -1,47 +1,43 @@
 import { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
 
 import Navbar from '../components/Navbar'
 import API from '../services/api'
 
+// Login is enforced by ProtectedRoute in App.jsx.
 export default function Transactions() {
-
-  const token = localStorage.getItem('token')
-
-  if (!token) {
-    return <Navigate to="/login" />
-  }
 
   const [transactions, setTransactions] =
     useState([])
 
   useEffect(() => {
 
+    const fetchTransactions = async () => {
+
+      try {
+
+        const token = localStorage.getItem('token')
+
+        const response =
+          await API.get('/stock/transactions', {
+
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+
+          })
+
+        setTransactions(response.data)
+
+      } catch (error) {
+
+        console.log(error)
+
+      }
+    }
+
     fetchTransactions()
 
   }, [])
-
-  const fetchTransactions = async () => {
-
-    try {
-
-      const response =
-        await API.get('/stock/transactions', {
-
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-
-        })
-
-      setTransactions(response.data)
-
-    } catch (error) {
-
-      console.log(error)
-
-    }
-  }
 
   return (
 

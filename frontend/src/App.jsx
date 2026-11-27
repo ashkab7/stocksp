@@ -6,6 +6,7 @@ import Register from "./pages/Register";
 import Transactions from "./pages/Transactions";
 import Portfolio from "./pages/Portfolio";
 import Market from "./pages/Market";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
 
@@ -17,7 +18,7 @@ function App() {
 
       <Route
         path="/"
-        element={<Dashboard />}
+        element={<ProtectedRoute><Dashboard /></ProtectedRoute>}
       />
 
       {/* Login */}
@@ -38,21 +39,21 @@ function App() {
 
       <Route
         path="/transactions"
-        element={<Transactions />}
+        element={<ProtectedRoute><Transactions /></ProtectedRoute>}
       />
 
       {/* Portfolio */}
 
       <Route
         path="/portfolio"
-        element={<Portfolio />}
+        element={<ProtectedRoute><Portfolio /></ProtectedRoute>}
       />
 
       {/* Market */}
 
       <Route
         path="/market"
-        element={<Market />}
+        element={<ProtectedRoute><Market /></ProtectedRoute>}
       />
 
     </Routes>

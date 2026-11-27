@@ -23,11 +23,11 @@ class User(db.Model):
     )
 
     wallet_balance = db.Column(
-        db.Float,
+        db.Float(precision=53),  # FLOAT(53) = DOUBLE in MySQL; plain FLOAT drops cents
         default=100000
     )
 
     initial_balance = db.Column(
-        db.Float,
+        db.Float(precision=53),  # FLOAT(53) = DOUBLE in MySQL; plain FLOAT drops cents
         default=100000
     )

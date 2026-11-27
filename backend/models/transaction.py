@@ -29,7 +29,7 @@ class Transaction(db.Model):
     )
 
     price = db.Column(
-        db.Float,
+        db.Float(precision=53),  # FLOAT(53) = DOUBLE in MySQL; plain FLOAT drops cents
         nullable=False
     )
 

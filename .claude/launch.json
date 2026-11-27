@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "D:\\stocksp\\backend\\venv\\Scripts\\python.exe",
+      "runtimeArgs": ["D:\\stocksp\\backend\\app.py"],
+      "cwd": "D:\\stocksp\\backend",
+      "port": 5000
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "D:\\stocksp\\frontend", "run", "dev"],
+      "cwd": "D:\\stocksp\\frontend",
+      "port": 5173
+    }
+  ]
+}

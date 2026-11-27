@@ -16,8 +16,10 @@ def get_watchlist():
 @jwt_required()
 def add_watchlist():
     user_id = int(get_jwt_identity())
-    data = request.get_json()
-    symbol = data.get('symbol')
+    data = request.get_json(silent=True) or {}
+    symbol = str(data.get('symbol') or '').strip()
+    if not symbol:
+        return jsonify({"message": "Symbol is required"}), 400
     
     if Watchlist.query.filter_by(user_id=user_id, stock_symbol=symbol).first():
         return jsonify({"message": "Already in watchlist"}), 400
@@ -31,8 +33,10 @@ def add_watchlist():
 @jwt_required()
 def remove_watchlist():
     user_id = int(get_jwt_identity())
-    data = request.get_json()
-    symbol = data.get('symbol')
+    data = request.get_json(silent=True) or {}
+    symbol = str(data.get('symbol') or '').strip()
+    if not symbol:
+        return jsonify({"message": "Symbol is required"}), 400
     
     watch = Watchlist.query.filter_by(user_id=user_id, stock_symbol=symbol).first()
     if watch:
