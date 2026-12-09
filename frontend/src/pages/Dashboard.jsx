@@ -4,6 +4,8 @@ import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import ChartModal from "../components/ChartModal";
+import OrderTicket from "../components/OrderTicket";
+import IndicesBar from "../components/IndicesBar";
 import {
   filterByRegion,
   totalAccountStats,
@@ -30,7 +32,6 @@ export default function Dashboard() {
   const [activeChart, setActiveChart] = useState(null);
   const [region, setRegion] = useState(localStorage.getItem('marketRegion') || 'US');
   const [tradeModal, setTradeModal] = useState({ isOpen: false, type: "", stock: null });
-  const [tradeQuantity, setTradeQuantity] = useState("1");
 
   const username =
     localStorage.getItem("username") || "Trader";
@@ -189,37 +190,12 @@ export default function Dashboard() {
     }
     const isBuy = String(type).toLowerCase() === "buy";
     setTradeModal({ isOpen: true, type: isBuy ? "Buy" : "Sell", stock });
-    setTradeQuantity("1");
   };
 
   const closeTradeModal = () => {
     setTradeModal({ isOpen: false, type: "", stock: null });
-    setTradeQuantity("");
   };
 
-  const executeTrade = async () => {
-    if (!tradeQuantity || parseInt(tradeQuantity) <= 0) return;
-    const { type, stock } = tradeModal;
-    const endpoint = type === "Buy" ? "buy" : "sell";
-    
-    try {
-      const token = localStorage.getItem("token");
-      await axios.post(
-        `http://127.0.0.1:5000/trade/${endpoint}`,
-        {
-          stock_symbol: stock.symbol,
-          quantity: parseInt(tradeQuantity),
-          price: stock.c,
-        },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      toast.success(`${stock.symbol} ${type.toLowerCase()} successful`);
-      fetchPortfolio();
-      closeTradeModal();
-    } catch (error) {
-      toast.error(`${type} failed: ` + (error.response?.data?.message || ""));
-    }
-  };
 
   // =====================================
   // SEARCH STOCK
@@ -297,7 +273,7 @@ export default function Dashboard() {
 
   return (
 
-    <div className="min-h-screen bg-[#020617] text-white">
+    <div className="min-h-screen bg-slate-950 text-white">
 
       <Navbar />
 
@@ -309,21 +285,44 @@ export default function Dashboard() {
 
         <div className="mb-12">
 
-          <h1 className="text-6xl font-bold text-green-400">
+          <h1 className="text-3xl font-semibold text-slate-100">
             Welcome, {username}
           </h1>
 
-          <p className="text-slate-400 text-2xl mt-4">
+          <p className="text-slate-400 text-base mt-1">
             Manage your virtual trading portfolio
           </p>
 
+        </div>
+
+        {/* MARKET INDICES */}
+        <IndicesBar />
+
+        {/* QUICK LINKS */}
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+          <Link to="/learn" className="bg-slate-900 border border-slate-700 rounded-lg p-5 hover:border-slate-500 transition">
+            <p className="text-lg font-bold">New to trading?</p>
+            <p className="text-slate-300 text-sm">Learn the basics with short lessons and quizzes.</p>
+          </Link>
+          <Link to="/bot" className="bg-slate-900 border border-slate-700 rounded-lg p-5 hover:border-slate-500 transition">
+            <p className="text-lg font-bold">Beat the AI bot</p>
+            <p className="text-slate-300 text-sm">Race an AI trader with the same starting money.</p>
+          </Link>
+          <Link to="/orders" className="bg-slate-900 border border-slate-700 rounded-lg p-5 hover:border-slate-500 transition">
+            <p className="text-lg font-bold">Limit & stop-loss orders</p>
+            <p className="text-slate-300 text-sm">Automate entries and protect positions.</p>
+          </Link>
+          <Link to="/time-machine" className="bg-slate-900 border border-slate-700 rounded-lg p-5 hover:border-slate-500 transition">
+            <p className="text-lg font-bold">Time Machine</p>
+            <p className="text-slate-300 text-sm">Trade through the 2008 crash, COVID and more.</p>
+          </Link>
         </div>
 
         {/* STATS */}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
 
-          <div className="bg-slate-800 rounded-3xl p-6">
+          <div className="bg-slate-800 rounded-xl p-6">
             <p className="text-slate-400 text-lg mb-2">Wallet Balance</p>
             <h2 className="text-4xl font-bold mb-4">{currencySign}{walletBalance.toFixed(2)}</h2>
             <div className="flex gap-2">
@@ -339,12 +338,12 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="bg-slate-800 rounded-3xl p-6">
+          <div className="bg-slate-800 rounded-xl p-6">
             <p className="text-slate-400 text-lg mb-2">Portfolio Value ({region})</p>
             <h2 className="text-4xl font-bold">{currencySign}{portfolioValue.toFixed(2)}</h2>
           </div>
 
-          <div className="bg-slate-800 rounded-3xl p-6">
+          <div className="bg-slate-800 rounded-xl p-6">
             <p className="text-slate-400 text-lg mb-2">Total Profit / Loss ({region})</p>
             <h2 className={`text-4xl font-bold ${profitLoss >= 0 ? "text-green-400" : "text-red-400"}`}>
               {profitLoss >= 0 ? "+" : ""}{currencySign}{profitLoss.toFixed(2)}
@@ -354,13 +353,13 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <div className="bg-slate-800 rounded-3xl p-8">
+          <div className="bg-slate-800 rounded-xl p-8">
 
             <p className="text-slate-400 text-xl mb-4">
               Market Status
             </p>
 
-            <h2 className="text-5xl font-bold text-green-400">
+            <h2 className="text-4xl font-semibold text-green-400">
               Active
             </h2>
 
@@ -372,7 +371,7 @@ export default function Dashboard() {
         <div className="space-y-6">
 
           {/* STOCKS */}
-          <div className="bg-slate-800 rounded-2xl p-5">
+          <div className="bg-slate-800 rounded-lg p-5">
             <h2 className="text-xl font-bold mb-4">Live Market Stocks</h2>
 
             {/* SEARCH */}
@@ -454,7 +453,7 @@ export default function Dashboard() {
 
           {/* PORTFOLIO + WATCHLIST side by side */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-          <div className="bg-slate-800 rounded-2xl p-5">
+          <div className="bg-slate-800 rounded-lg p-5">
             <h2 className="text-xl font-bold mb-4">Portfolio Holdings</h2>
             <div className="space-y-4">
               {filteredPortfolio?.length > 0 ? (
@@ -462,7 +461,7 @@ export default function Dashboard() {
                   const { price, totalValue, profitLoss: pl, profitLossPercent: plPct } = holdingStats(item);
                   const isProfit = pl >= 0;
                   return (
-                  <div key={index} className="bg-slate-700 rounded-2xl p-4">
+                  <div key={index} className="bg-slate-700 rounded-lg p-4">
                     <div className="flex justify-between items-start mb-2">
                       <h3 className="text-lg font-bold">{item.symbol}</h3>
                       <span className="text-sm text-slate-400">{item.quantity} shares</span>
@@ -496,7 +495,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="bg-slate-800 rounded-2xl p-5">
+          <div className="bg-slate-800 rounded-lg p-5">
             <h2 className="text-xl font-bold mb-4">My Watchlist</h2>
             <div className="space-y-4">
               {filteredWatchlist?.length > 0 ? (
@@ -505,7 +504,7 @@ export default function Dashboard() {
                   const stockInfo = stocks.find((s) => s.symbol === symStr);
                   const sign = symStr.includes(".") ? "₹" : "$";
                   return (
-                    <div key={symStr || index} className="bg-slate-700 rounded-2xl p-4 flex justify-between items-center">
+                    <div key={symStr || index} className="bg-slate-700 rounded-lg p-4 flex justify-between items-center">
                       <div>
                         <h3 className="text-xl font-bold">{symStr}</h3>
                         <p className="text-slate-400 text-sm mt-1">{stockInfo ? stockInfo.name : ""}</p>
@@ -537,38 +536,13 @@ export default function Dashboard() {
 
       {/* TRADE MODAL */}
       {tradeModal.isOpen && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
-          <div className="bg-slate-800 p-8 rounded-3xl w-full max-w-md">
-            <h2 className="text-3xl font-bold mb-2">
-              {tradeModal.type} {tradeModal.stock.symbol}
-            </h2>
-            <p className="text-slate-400 mb-6">Current Price: {tradeModal.stock.symbol.includes('.') ? '₹' : '$'}{tradeModal.stock.c?.toFixed(2)}</p>
-            
-            <label className="block text-slate-300 mb-2">Quantity</label>
-            <input
-              type="number"
-              min="1"
-              value={tradeQuantity}
-              onChange={(e) => setTradeQuantity(e.target.value)}
-              className="w-full bg-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-green-400 mb-6"
-            />
-            
-            <div className="flex gap-4">
-              <button 
-                onClick={executeTrade} 
-                className={`flex-1 py-3 rounded-xl font-bold text-lg ${tradeModal.type === "Buy" ? "bg-green-500 hover:bg-green-600" : "bg-red-500 hover:bg-red-600"}`}
-              >
-                Confirm {tradeModal.type}
-              </button>
-              <button 
-                onClick={closeTradeModal} 
-                className="flex-1 bg-slate-600 hover:bg-slate-500 py-3 rounded-xl font-bold text-lg"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
+        <OrderTicket
+          symbol={tradeModal.stock.symbol}
+          side={tradeModal.type}
+          price={tradeModal.stock.c}
+          onClose={closeTradeModal}
+          onDone={fetchPortfolio}
+        />
       )}
 
       {/* CHART MODAL */}

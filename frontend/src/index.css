@@ -1,5 +1,55 @@
 @import "tailwindcss";
 
+/*
+ * StockSim theme: neutral graphite surfaces (no blue tint), one calm green
+ * accent, and muted red/green for profit and loss. Overriding the palette here
+ * restyles every page without touching each component's class names.
+ */
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-slate-50: #f6f6f7;
+  --color-slate-100: #ececee;
+  --color-slate-200: #d9dadd;
+  --color-slate-300: #b9bbc0;
+  --color-slate-400: #8f939a;
+  --color-slate-500: #6b6f76;
+  --color-slate-600: #45484e;
+  --color-slate-700: #2e3035;
+  --color-slate-800: #1e2024;
+  --color-slate-900: #16171a;
+  --color-slate-950: #101113;
+
+  --color-green-200: #bfe3cf;
+  --color-green-300: #8fcfac;
+  --color-green-400: #4fb37f;
+  --color-green-500: #3a9a68;
+  --color-green-600: #2f8257;
+
+  --color-red-200: #f1c6c3;
+  --color-red-300: #e79a95;
+  --color-red-400: #e0665f;
+  --color-red-500: #cc5049;
+  --color-red-600: #b2433d;
+
+  --color-purple-300: #b9aedb;
+  --color-purple-400: #9c8fcc;
+  --color-purple-500: #7f71b5;
+  --color-purple-600: #6b5f9c;
+
+  --color-blue-200: #bcd0e6;
+  --color-blue-400: #6f9bc9;
+  --color-blue-500: #5683b3;
+  --color-blue-600: #476f99;
+
+  --color-yellow-200: #eadbb0;
+  --color-yellow-300: #dcc283;
+  --color-yellow-400: #cfae5e;
+  --color-yellow-500: #b8974a;
+
+  --color-orange-500: #c9783f;
+}
+
 html,
 body,
 #root {
@@ -7,6 +57,18 @@ body,
   min-height: 100%;
   margin: 0;
   padding: 0;
+}
+
+body {
+  background: var(--color-slate-950);
+  color: var(--color-slate-100);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Numbers line up in tables and price columns */
+table, .tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Hide scrollbar for Chrome, Safari and Opera */
@@ -17,4 +79,9 @@ body,
 .no-scrollbar {
   -ms-overflow-style: none;  /* IE and Edge */
   scrollbar-width: none;  /* Firefox */
+}
+
+@media print {
+  nav, button { display: none !important; }
+  body, .min-h-screen { background: #fff !important; color: #000 !important; }
 }

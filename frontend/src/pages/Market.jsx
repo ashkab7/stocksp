@@ -3,6 +3,8 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import Navbar from "../components/Navbar";
 import ChartModal from "../components/ChartModal";
+import OrderTicket from "../components/OrderTicket";
+import IndicesBar from "../components/IndicesBar";
 import { US_TRENDING, INDIA_TRENDING } from "../data/trendingStocks";
 
 const STOCKS_PER_PAGE = 6;
@@ -26,7 +28,6 @@ export default function Market() {
   const [activeChart, setActiveChart] = useState(null);
   const [marketNews, setMarketNews] = useState([]);
   const [tradeModal, setTradeModal] = useState({ isOpen: false, type: "", stock: null });
-  const [tradeQuantity, setTradeQuantity] = useState("");
 
   const newsContainerRef = useRef(null);
   const fetchGenRef = useRef(0);
@@ -49,7 +50,7 @@ export default function Market() {
       if (generation !== fetchGenRef.current) return;
       const next = {};
       res.data?.forEach((row) => {
-        next[row.symbol] = { c: row.c, dp: row.dp };
+        next[row.symbol] = { c: row.c, dp: row.dp, o: row.o, h: row.h, l: row.l, pc: row.pc };
       });
       setPriceMap((prev) => ({ ...prev, ...next }));
     } catch {
@@ -194,45 +195,21 @@ export default function Market() {
       type: isBuy ? "Buy" : "Sell",
       stock: { ...stock, c: prices.c, dp: prices.dp },
     });
-    setTradeQuantity("1");
   };
 
   const closeTradeModal = () => {
     setTradeModal({ isOpen: false, type: "", stock: null });
-    setTradeQuantity("");
   };
 
-  const executeTrade = async () => {
-    if (!tradeQuantity || parseInt(tradeQuantity) <= 0) return;
-    const { type, stock } = tradeModal;
-    const endpoint = type === "Buy" ? "buy" : "sell";
 
-    try {
-      const token = localStorage.getItem("token");
-      await axios.post(
-        `http://127.0.0.1:5000/trade/${endpoint}`,
-        {
-          stock_symbol: stock.symbol,
-          quantity: parseInt(tradeQuantity),
-          price: stock.c,
-        },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      toast.success(`${stock.symbol} ${type.toLowerCase()} successful`);
-      closeTradeModal();
-    } catch (error) {
-      toast.error(`${type} failed: ` + (error.response?.data?.message || ""));
-    }
-  };
-
-  const currencySign = region === "India" ? "₹" : "$";
 
   return (
-    <div className="min-h-screen bg-[#020617] text-white pb-20">
+    <div className="min-h-screen bg-slate-950 text-white pb-20">
       <Navbar />
 
       <div className="max-w-7xl mx-auto px-6 py-10">
-        <h1 className="text-5xl font-bold text-green-400 mb-4">Stock Market</h1>
+        <IndicesBar />
+        <h1 className="text-3xl font-semibold text-slate-100 mb-4">Stock Market</h1>
         <p className="text-slate-400 text-xl mb-4">
           Browse {region} stocks.
         </p>
@@ -252,18 +229,18 @@ export default function Market() {
             value={searchSymbol}
             onChange={(e) => setSearchSymbol(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-            className="flex-1 bg-slate-800 border border-slate-700 rounded-2xl px-6 py-4 text-xl outline-none focus:border-green-500 transition"
+            className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-6 py-4 text-xl outline-none focus:border-green-500 transition"
           />
           <button
             onClick={handleSearch}
-            className="bg-green-500 hover:bg-green-600 px-8 py-4 rounded-2xl font-bold text-xl transition shadow-lg shadow-green-500/20"
+            className="bg-green-500 hover:bg-green-600 px-8 py-4 rounded-lg font-bold text-xl transition shadow-lg shadow-green-500/20"
           >
             Search
           </button>
           {isSearchMode && (
             <button
               onClick={resetBrowse}
-              className="bg-slate-700 hover:bg-slate-600 px-6 py-4 rounded-2xl font-bold transition"
+              className="bg-slate-700 hover:bg-slate-600 px-6 py-4 rounded-lg font-bold transition"
             >
               Browse
             </button>
@@ -278,7 +255,7 @@ export default function Market() {
             return (
               <div
                 key={stock.symbol}
-                className="bg-slate-800 border border-slate-700 rounded-3xl p-6 flex flex-col justify-between hover:border-slate-500 transition min-w-0"
+                className="bg-slate-800 border border-slate-700 rounded-xl p-6 flex flex-col justify-between hover:border-slate-500 transition min-w-0"
               >
                 <div className="flex justify-between items-start mb-6 gap-2">
                   <div className="min-w-0 flex-1">
@@ -306,6 +283,11 @@ export default function Market() {
                         >
                           {prices.dp >= 0 ? "▲" : "▼"} {Math.abs(prices.dp).toFixed(2)}%
                         </p>
+                        {prices.h != null && (
+                          <p className="text-[10px] text-slate-500 font-mono mt-1">
+                            O {prices.o?.toFixed(2)} H {prices.h?.toFixed(2)}<br />L {prices.l?.toFixed(2)} PC {prices.pc?.toFixed(2)}
+                          </p>
+                        )}
                       </>
                     ) : (
                       <p className="text-slate-500 text-sm animate-pulse">Loading…</p>
@@ -317,14 +299,14 @@ export default function Market() {
                   <button
                     onClick={() => openTradeModal(stock, "buy")}
                     disabled={!prices}
-                    className="flex-1 bg-green-500/10 text-green-400 hover:bg-green-500 hover:text-slate-900 border border-green-500/50 disabled:opacity-40 transition py-3 rounded-2xl font-bold text-lg"
+                    className="flex-1 bg-green-500/10 text-green-400 hover:bg-green-500 hover:text-slate-900 border border-green-500/50 disabled:opacity-40 transition py-3 rounded-lg font-bold text-lg"
                   >
                     Buy
                   </button>
                   <button
                     onClick={() => openTradeModal(stock, "sell")}
                     disabled={!prices}
-                    className="flex-1 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-slate-900 border border-red-500/50 disabled:opacity-40 transition py-3 rounded-2xl font-bold text-lg"
+                    className="flex-1 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-slate-900 border border-red-500/50 disabled:opacity-40 transition py-3 rounded-lg font-bold text-lg"
                   >
                     Sell
                   </button>
@@ -332,7 +314,7 @@ export default function Market() {
 
                 <button
                   onClick={() => setActiveChart(stock.symbol)}
-                  className="mt-3 w-full bg-slate-700/50 hover:bg-slate-600 text-slate-300 py-3 rounded-2xl transition font-bold text-lg flex items-center justify-center gap-2"
+                  className="mt-3 w-full bg-slate-700/50 hover:bg-slate-600 text-slate-300 py-3 rounded-lg transition font-bold text-lg flex items-center justify-center gap-2"
                 >
                   <span>📊</span> View Chart
                 </button>
@@ -396,7 +378,7 @@ export default function Market() {
                 href={news.url}
                 target="_blank"
                 rel="noreferrer"
-                className="snap-start shrink-0 w-[290px] md:w-[320px] bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden hover:border-slate-500 transition group flex flex-col shadow-lg h-[380px]"
+                className="snap-start shrink-0 w-[290px] md:w-[320px] bg-slate-800 border border-slate-700 rounded-lg overflow-hidden hover:border-slate-500 transition group flex flex-col shadow-lg h-[380px]"
               >
                 {news.image ? (
                   <div className="w-full h-36 overflow-hidden shrink-0">
@@ -430,39 +412,12 @@ export default function Market() {
       </div>
 
       {tradeModal.isOpen && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
-          <div className="bg-slate-800 border border-slate-700 p-8 rounded-3xl w-full max-w-md shadow-2xl">
-            <h2 className="text-3xl font-bold mb-2">
-              {tradeModal.type} {tradeModal.stock.symbol}
-            </h2>
-            <p className="text-slate-400 mb-8">
-              Current Price: {tradeModal.stock.symbol.includes(".") ? "₹" : "$"}
-              {tradeModal.stock.c?.toFixed(2)}
-            </p>
-            <label className="block text-slate-300 mb-2 font-semibold">Quantity</label>
-            <input
-              type="number"
-              min="1"
-              value={tradeQuantity}
-              onChange={(e) => setTradeQuantity(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-xl px-5 py-4 outline-none focus:border-green-400 mb-8 text-xl"
-            />
-            <div className="flex gap-4">
-              <button
-                onClick={executeTrade}
-                className={`flex-1 py-4 rounded-xl font-bold text-xl ${tradeModal.type === "Buy" ? "bg-green-500 hover:bg-green-600" : "bg-red-500 hover:bg-red-600"} transition`}
-              >
-                Confirm {tradeModal.type}
-              </button>
-              <button
-                onClick={closeTradeModal}
-                className="flex-1 bg-slate-700 hover:bg-slate-600 py-4 rounded-xl font-bold text-xl transition"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
+        <OrderTicket
+          symbol={tradeModal.stock.symbol}
+          side={tradeModal.type}
+          price={tradeModal.stock.c}
+          onClose={closeTradeModal}
+        />
       )}
 
       {activeChart && (

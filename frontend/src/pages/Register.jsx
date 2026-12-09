@@ -1,147 +1,105 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import API from '../services/api'
+import toast from 'react-hot-toast'
+import API, { errMsg, saveSession } from '../services/api'
+import AuthLayout, { Field, inputClass } from '../components/AuthLayout'
+
+const BALANCE_PRESETS = [10000, 100000, 1000000]
+
+function validate({ username, email, password, confirm, balance }) {
+  const errors = {}
+  if (!/^[A-Za-z0-9_.]{3,30}$/.test(username)) errors.username = '3 to 30 characters: letters, numbers, _ or .'
+  if (!/^\S+@\S+\.\S+$/.test(email)) errors.email = 'Enter a valid email address'
+  if (password.length < 6) errors.password = 'At least 6 characters'
+  if (confirm !== password) errors.confirm = "Passwords don't match"
+  const b = Number(balance)
+  if (!Number.isFinite(b) || b <= 0) errors.balance = 'Enter an amount greater than 0'
+  return errors
+}
 
 export default function Register() {
-
   const navigate = useNavigate()
+  const [form, setForm] = useState({ username: '', email: '', password: '', confirm: '', balance: '100000' })
+  const [touched, setTouched] = useState(false)
+  const [serverError, setServerError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const [username, setUsername] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [walletBalance, setWalletBalance] = useState('100000')
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  const errors = validate(form)
+  const show = (key) => (touched ? errors[key] : undefined)
 
   const handleRegister = async (e) => {
-
     e.preventDefault()
-
+    setTouched(true)
+    setServerError('')
+    if (Object.keys(errors).length) return
+    setBusy(true)
     try {
-
       await API.post('/register', {
-        username,
-        email,
-        password,
-        wallet_balance: parseFloat(walletBalance)
+        username: form.username.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        wallet_balance: Number(form.balance),
       })
-
-      alert('Registration Successful')
-
-      navigate('/login')
-
-    } catch (error) {
-
-      alert(
-        error.response?.data?.message ||
-        'Registration Failed'
-      )
+      // Log straight in so the user lands on the dashboard.
+      const res = await API.post('/login', { login: form.username.trim(), password: form.password })
+      saveSession(res.data)
+      toast.success('Account created')
+      navigate('/')
+    } catch (err) {
+      setServerError(errMsg(err, 'Could not reach the server. Is the backend running?'))
+    } finally {
+      setBusy(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4">
+    <AuthLayout title="Create your account" subtitle="You'll log in with your username or email.">
+      <form className="space-y-4" onSubmit={handleRegister} noValidate>
+        <Field label="Username" hint="Letters, numbers, _ or . (3 to 30 characters)" error={show('username')}>
+          <input type="text" autoComplete="username" autoFocus value={form.username} onChange={set('username')}
+            placeholder="e.g. ash_trades" className={inputClass} />
+        </Field>
 
-      <div className="bg-slate-800 w-full max-w-md p-8 rounded-3xl shadow-2xl">
+        <Field label="Email" error={show('email')}>
+          <input type="email" autoComplete="email" value={form.email} onChange={set('email')}
+            placeholder="you@example.com" className={inputClass} />
+        </Field>
 
-        <h1 className="text-4xl font-bold text-green-400 mb-2">
-          Create Account
-        </h1>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Password" error={show('password')}>
+            <input type="password" autoComplete="new-password" value={form.password} onChange={set('password')}
+              className={inputClass} />
+          </Field>
+          <Field label="Confirm password" error={show('confirm')}>
+            <input type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')}
+              className={inputClass} />
+          </Field>
+        </div>
 
-        <p className="text-slate-400 mb-8">
-          Start your trading journey
-        </p>
-
-        <form
-          className="space-y-5"
-          onSubmit={handleRegister}
-        >
-
-          <div>
-            <label className="block mb-2 text-slate-300">
-              Username
-            </label>
-
-            <input
-              type="text"
-              value={username}
-              onChange={(e) =>
-                setUsername(e.target.value)
-              }
-              placeholder="Enter username"
-              className="w-full p-4 rounded-xl bg-slate-700 text-white outline-none focus:ring-2 focus:ring-green-400"
-            />
+        <Field label="Starting virtual balance" error={show('balance')}>
+          <div className="flex gap-2 mb-2">
+            {BALANCE_PRESETS.map((v) => (
+              <button type="button" key={v} onClick={() => setForm({ ...form, balance: String(v) })}
+                className={`flex-1 py-1.5 rounded-lg text-sm border transition ${Number(form.balance) === v ? 'border-slate-300 text-white bg-slate-800' : 'border-slate-700 text-slate-400 hover:border-slate-500'}`}>
+                {v.toLocaleString()}
+              </button>
+            ))}
           </div>
+          <input type="number" min="1" value={form.balance} onChange={set('balance')} className={inputClass} />
+        </Field>
 
-          <div>
-            <label className="block mb-2 text-slate-300">
-              Email
-            </label>
+        {serverError && <div className="text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">{serverError}</div>}
 
-            <input
-              type="email"
-              value={email}
-              onChange={(e) =>
-                setEmail(e.target.value)
-              }
-              placeholder="Enter email"
-              className="w-full p-4 rounded-xl bg-slate-700 text-white outline-none focus:ring-2 focus:ring-green-400"
-            />
-          </div>
+        <button type="submit" disabled={busy}
+          className="w-full bg-green-500 hover:bg-green-600 disabled:opacity-60 transition py-2.5 rounded-lg font-semibold text-white">
+          {busy ? 'Creating account...' : 'Create account'}
+        </button>
+      </form>
 
-          <div>
-            <label className="block mb-2 text-slate-300">
-              Password
-            </label>
-
-            <input
-              type="password"
-              value={password}
-              onChange={(e) =>
-                setPassword(e.target.value)
-              }
-              placeholder="Enter password"
-              className="w-full p-4 rounded-xl bg-slate-700 text-white outline-none focus:ring-2 focus:ring-green-400"
-            />
-          </div>
-
-          <div>
-            <label className="block mb-2 text-slate-300">
-              Initial Wallet Balance (₹)
-            </label>
-
-            <input
-              type="number"
-              value={walletBalance}
-              onChange={(e) =>
-                setWalletBalance(e.target.value)
-              }
-              placeholder="Enter initial balance"
-              className="w-full p-4 rounded-xl bg-slate-700 text-white outline-none focus:ring-2 focus:ring-green-400"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full bg-green-500 hover:bg-green-600 transition p-4 rounded-xl text-lg font-bold"
-          >
-            Register
-          </button>
-
-        </form>
-
-        <p className="text-slate-400 mt-6 text-center">
-          Already have an account?{' '}
-
-          <Link
-            to="/login"
-            className="text-green-400 hover:underline"
-          >
-            Login
-          </Link>
-
-        </p>
-
-      </div>
-
-    </div>
+      <p className="text-sm text-slate-400 mt-6">
+        Already have an account? <Link to="/login" className="text-slate-100 underline underline-offset-4 hover:text-green-400">Log in</Link>
+      </p>
+    </AuthLayout>
   )
 }

@@ -6,13 +6,17 @@ from flask_jwt_extended import (
 )
 
 from models.user import User
-from models.holding import Holding
-from models.transaction import Transaction
 
 from database import db
 
-from services.stock_service import get_stock_price
-
+from services.trading_service import (
+    live_price,
+    execute_buy,
+    execute_sell,
+    TradeError,
+    create_bracket,
+)
+from models.holding import Holding
 import math
 
 trade_bp = Blueprint('trade', __name__)
@@ -41,19 +45,8 @@ def _parse_trade_request():
     return symbol, quantity, None
 
 
-def _live_price(symbol):
-    """Return a usable live price, or None if the symbol has no valid quote."""
-    price = (get_stock_price(symbol) or {}).get('c')
-    try:
-        price = float(price)
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(price) or price <= 0:
-        return None
-    return price
-
 # =========================================
-# BUY STOCK
+# BUY STOCK (market order)
 # =========================================
 
 @trade_bp.route('/buy', methods=['POST'])
@@ -66,77 +59,53 @@ def buy_stock():
     if error:
         return error
 
-    current_price = _live_price(symbol)
-
+    current_price = live_price(symbol)
     if current_price is None:
-        return jsonify({
-            "message": f"Could not get a live price for {symbol}"
-        }), 400
-
-    total_cost = current_price * quantity
+        return jsonify({"message": f"Could not get a live price for {symbol}"}), 400
 
     user = User.query.get(user_id)
 
-    if user.wallet_balance < total_cost:
+    # Optional exits attached to the buy (bracket order).
+    data = request.get_json(silent=True) or {}
+    exits = {}
+    for key in ('stop_loss', 'take_profit', 'trail_pct'):
+        raw = data.get(key)
+        if raw in (None, ''):
+            continue
+        try:
+            val = float(raw)
+        except (TypeError, ValueError):
+            return jsonify({"message": f"{key.replace('_', ' ')} must be a number"}), 400
+        if not math.isfinite(val) or val <= 0:
+            return jsonify({"message": f"{key.replace('_', ' ')} must be greater than 0"}), 400
+        exits[key] = val
+    if exits.get('stop_loss') and exits['stop_loss'] >= current_price:
+        return jsonify({"message": f"Stop-loss must be below the buy price ({current_price:.2f})"}), 400
+    if exits.get('take_profit') and exits['take_profit'] <= current_price:
+        return jsonify({"message": f"Take-profit must be above the buy price ({current_price:.2f})"}), 400
 
-        return jsonify({
-            "message": "Insufficient balance"
-        }), 400
+    try:
+        execute_buy(user, symbol, quantity, current_price, 'BRACKET' if exits else 'MARKET')
+    except TradeError as e:
+        db.session.rollback()
+        return jsonify({"message": str(e)}), 400
 
-    holding = Holding.query.filter_by(
-        user_id=user_id,
-        stock_symbol=symbol
-    ).first()
-
-    if holding:
-
-        total_shares = holding.quantity + quantity
-
-        new_average = (
-            (
-                holding.average_price *
-                holding.quantity
-            )
-            +
-            total_cost
-        ) / total_shares
-
-        holding.quantity = total_shares
-        holding.average_price = new_average
-
-    else:
-
-        holding = Holding(
-            user_id=user_id,
-            stock_symbol=symbol,
-            quantity=quantity,
-            average_price=current_price
-        )
-
-        db.session.add(holding)
-
-    user.wallet_balance -= total_cost
-
-    transaction = Transaction(
-        user_id=user_id,
-        stock_symbol=symbol,
-        transaction_type='BUY',
-        quantity=quantity,
-        price=current_price
-    )
-
-    db.session.add(transaction)
+    if exits:
+        db.session.flush()
+        create_bracket(user_id, symbol, quantity, exits.get('stop_loss'),
+                       exits.get('take_profit'), exits.get('trail_pct'))
 
     db.session.commit()
 
     return jsonify({
-        "message": "Stock purchased successfully",
+        "message": "Stock purchased successfully" + (" with exit orders" if exits else ""),
+        "price": current_price,
         "remaining_balance": user.wallet_balance
     })
 
 
 # =========================================
-# SELL STOCK
+# SELL STOCK (market order)
 # =========================================
 
 @trade_bp.route('/sell', methods=['POST'])
@@ -149,55 +118,55 @@ def sell_stock():
     if error:
         return error
 
-    holding = Holding.query.filter_by(
-        user_id=user_id,
-        stock_symbol=symbol
-    ).first()
-
-    if not holding:
-
-        return jsonify({
-            "message": "Stock not owned"
-        }), 400
-
-    if holding.quantity < quantity:
-
-        return jsonify({
-            "message": "Not enough shares"
-        }), 400
-
-    current_price = _live_price(symbol)
-
-    if current_price is None:
-        return jsonify({
-            "message": f"Could not get a live price for {symbol}"
-        }), 400
-
-    total_value = current_price * quantity
-
     user = User.query.get(user_id)
 
-    user.wallet_balance += total_value
+    # Check ownership before fetching a price so the error is immediate.
+    holding = Holding.query.filter_by(user_id=user_id, stock_symbol=symbol).first()
+    if not holding:
+        return jsonify({"message": "Stock not owned"}), 400
+    if holding.quantity < quantity:
+        return jsonify({"message": "Not enough shares"}), 400
 
-    holding.quantity -= quantity
+    current_price = live_price(symbol)
+    if current_price is None:
+        return jsonify({"message": f"Could not get a live price for {symbol}"}), 400
 
-    if holding.quantity == 0:
-
-        db.session.delete(holding)
-
-    transaction = Transaction(
-        user_id=user_id,
-        stock_symbol=symbol,
-        transaction_type='SELL',
-        quantity=quantity,
-        price=current_price
-    )
-
-    db.session.add(transaction)
+    try:
+        execute_sell(user, symbol, quantity, current_price)
+    except TradeError as e:
+        db.session.rollback()
+        return jsonify({"message": str(e)}), 400
 
     db.session.commit()
 
     return jsonify({
         "message": "Stock sold successfully",
+        "price": current_price,
         "updated_balance": user.wallet_balance
     })
+
+
+
+# =========================================
+# CLOSE POSITION (sell all shares)
+# =========================================
+
+@trade_bp.route('/close', methods=['POST'])
+@jwt_required()
+def close_position():
+    user_id = int(get_jwt_identity())
+    data = request.get_json(silent=True) or {}
+    symbol = str(data.get('stock_symbol') or '').strip()
+    holding = Holding.query.filter_by(user_id=user_id, stock_symbol=symbol).first()
+    if not holding:
+        return jsonify({"message": "Stock not owned"}), 400
+    price = live_price(symbol)
+    if price is None:
+        return jsonify({"message": f"Could not get a live price for {symbol}"}), 400
+    user = User.query.get(user_id)
+    qty = holding.quantity
+    pnl = (price - holding.average_price) * qty
+    execute_sell(user, symbol, qty, price)
+    db.session.commit()
+    return jsonify({"message": f"Closed {qty} {symbol} at {price:.2f}", "realized_pnl": pnl,
+                    "updated_balance": user.wallet_balance})

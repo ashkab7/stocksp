@@ -1,21 +1,66 @@
 import requests
 import yfinance as yf
 import time
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 API_KEY = 'd867n91r01qnvdehbu0gd867n91r01qnvdehbu10'
 
 
+_PRICE_CACHE = {}
+_PRICE_TTL_SECONDS = 20
+_CACHE_LOCK = threading.Lock()
+
+
 def get_stock_price(symbol):
+    """Live quote with a short cache so pages, orders, the bot and the leaderboard
+    don't hammer Yahoo for the same symbol several times a second."""
+    now = time.time()
+    with _CACHE_LOCK:
+        hit = _PRICE_CACHE.get(symbol)
+    if hit and now - hit[0] < _PRICE_TTL_SECONDS:
+        return dict(hit[1])
+    data = _fetch_stock_price(symbol)
+    if data.get('c'):
+        with _CACHE_LOCK:
+            _PRICE_CACHE[symbol] = (now, data)
+    return dict(data)
+
+
+def _fetch_stock_price(symbol):
+    """Live quote: c=last, dp=% change, plus today's open/high/low, previous close and volume."""
     try:
         ticker = yf.Ticker(symbol)
         info = ticker.fast_info
         price = info.last_price
         prev = info.previous_close
         change = ((price - prev) / prev * 100) if prev else 0
-        return {'c': price, 'dp': change}
+        out = {'c': price, 'dp': change, 'pc': prev, 'd': (price - prev) if prev else 0}
+        for key, attr in (('o', 'open'), ('h', 'day_high'), ('l', 'day_low'), ('v', 'last_volume')):
+            try:
+                val = getattr(info, attr)
+                out[key] = float(val) if val == val and val is not None else None
+            except Exception:
+                out[key] = None
+        return out
     except Exception as e:
         return {'c': 0, 'dp': 0}
+
+
+INDICES = [
+    {'symbol': '^NSEI', 'name': 'NIFTY 50', 'region': 'India'},
+    {'symbol': '^BSESN', 'name': 'SENSEX', 'region': 'India'},
+    {'symbol': '^NSEBANK', 'name': 'NIFTY BANK', 'region': 'India'},
+    {'symbol': '^GSPC', 'name': 'S&P 500', 'region': 'US'},
+    {'symbol': '^IXIC', 'name': 'NASDAQ', 'region': 'US'},
+    {'symbol': '^DJI', 'name': 'DOW JONES', 'region': 'US'},
+]
+
+
+def get_indices():
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        quotes = list(executor.map(lambda i: get_stock_price(i['symbol']), INDICES))
+    return [{**idx, **q} for idx, q in zip(INDICES, quotes) if q.get('c')]
 
 
 def get_stock_prices_batch(symbols):
@@ -31,11 +76,7 @@ def get_stock_prices_batch(symbols):
                 data = future.result()
                 price = data.get('c')
                 if price and price > 0:
-                    results.append({
-                        'symbol': sym,
-                        'c': price,
-                        'dp': data.get('dp', 0),
-                    })
+                    results.append({'symbol': sym, **data})
             except Exception:
                 pass
     return results

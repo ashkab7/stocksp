@@ -1,126 +1,80 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import API from '../services/api'
+import toast from 'react-hot-toast'
+import API, { errMsg, saveSession } from '../services/api'
+import AuthLayout, { Field, inputClass } from '../components/AuthLayout'
 
 export default function Login() {
-
   const navigate = useNavigate()
-
-  const [email, setEmail] = useState('')
+  const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   const handleLogin = async (e) => {
-
     e.preventDefault()
-
+    setError('')
+    if (!login.trim() || !password) {
+      setError('Enter your username or email, and your password.')
+      return
+    }
+    setBusy(true)
     try {
-
-      const response = await API.post('/login', {
-        email,
-        password
-      })
-
-      localStorage.setItem(
-        'token',
-        response.data.token
-      )
-
-      localStorage.setItem(
-        'username',
-        response.data.username
-      )
-
-      localStorage.setItem(
-        'wallet_balance',
-        response.data.wallet_balance
-      )
-
-      alert('Login Successful')
-
+      const response = await API.post('/login', { login: login.trim(), password })
+      saveSession(response.data)
+      toast.success(`Welcome back, ${response.data.username}`)
       navigate('/')
-
-    } catch (error) {
-
-      alert(
-        error.response?.data?.message ||
-        'Login Failed'
-      )
+    } catch (err) {
+      setError(errMsg(err, 'Could not reach the server. Is the backend running?'))
+    } finally {
+      setBusy(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4">
+    <AuthLayout title="Log in" subtitle="Use your username or email address.">
+      <form className="space-y-5" onSubmit={handleLogin} noValidate>
+        <Field label="Username or email">
+          <input
+            type="text"
+            autoComplete="username"
+            autoFocus
+            value={login}
+            onChange={(e) => setLogin(e.target.value)}
+            placeholder="e.g. ash or ash@example.com"
+            className={inputClass}
+          />
+        </Field>
 
-      <div className="bg-slate-800 w-full max-w-md p-8 rounded-3xl shadow-2xl">
-
-        <h1 className="text-4xl font-bold text-green-400 mb-2">
-          Welcome Back
-        </h1>
-
-        <p className="text-slate-400 mb-8">
-          Login to continue trading
-        </p>
-
-        <form
-          className="space-y-5"
-          onSubmit={handleLogin}
-        >
-
-          <div>
-            <label className="block mb-2 text-slate-300">
-              Email
-            </label>
-
+        <Field label="Password">
+          <div className="relative">
             <input
-              type="email"
-              placeholder="Enter your email"
-              value={email}
-              onChange={(e) =>
-                setEmail(e.target.value)
-              }
-              className="w-full p-4 rounded-xl bg-slate-700 text-white outline-none focus:ring-2 focus:ring-green-400"
-            />
-          </div>
-
-          <div>
-            <label className="block mb-2 text-slate-300">
-              Password
-            </label>
-
-            <input
-              type="password"
-              placeholder="Enter password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
               value={password}
-              onChange={(e) =>
-                setPassword(e.target.value)
-              }
-              className="w-full p-4 rounded-xl bg-slate-700 text-white outline-none focus:ring-2 focus:ring-green-400"
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Your password"
+              className={`${inputClass} pr-16`}
             />
+            <button type="button" onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-200">
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
           </div>
+        </Field>
 
-          <button
-            type="submit"
-            className="w-full bg-green-500 hover:bg-green-600 transition p-4 rounded-xl text-lg font-bold"
-          >
-            Login
-          </button>
+        {error && <div className="text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">{error}</div>}
 
-        </form>
+        <button type="submit" disabled={busy}
+          className="w-full bg-green-500 hover:bg-green-600 disabled:opacity-60 transition py-2.5 rounded-lg font-semibold text-white">
+          {busy ? 'Logging in...' : 'Log in'}
+        </button>
+      </form>
 
-        <p className="text-slate-400 mt-6 text-center">
-          Don’t have an account?{' '}
-
-          <Link
-            to="/register"
-            className="text-green-400 hover:underline"
-          >
-            Register
-          </Link>
-
-        </p>
-
-      </div>
-
-    </div>
+      <p className="text-sm text-slate-400 mt-6">
+        New to StockSim? <Link to="/register" className="text-slate-100 underline underline-offset-4 hover:text-green-400">Create an account</Link>
+      </p>
+    </AuthLayout>
   )
 }

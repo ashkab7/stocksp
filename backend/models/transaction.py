@@ -33,6 +33,12 @@ class Transaction(db.Model):
         nullable=False
     )
 
+    # MARKET / LIMIT / STOP / STOP_LIMIT / TRAILING / BRACKET
+    order_type = db.Column(
+        db.String(12),
+        default='MARKET'
+    )
+
     created_at = db.Column(
         db.DateTime,
         default=datetime.utcnow

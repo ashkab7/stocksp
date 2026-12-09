@@ -68,7 +68,7 @@ export default function TradeModal({
 
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
 
-      <div className="bg-slate-800 p-8 rounded-2xl w-[400px]">
+      <div className="bg-slate-800 p-8 rounded-lg w-[400px]">
 
         <h2 className="text-3xl font-bold mb-6">
 

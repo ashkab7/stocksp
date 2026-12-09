@@ -1,0 +1,17 @@
+# Local secrets
+backend/database_url.txt
+.env
+.claude/test_account.json
+
+# Python
+**/venv/
+**/__pycache__/
+*.pyc
+
+# Node / build
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Runtime cache
+backend/data/cache/

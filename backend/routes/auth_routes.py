@@ -10,6 +10,8 @@ from flask_jwt_extended import (
 )
 
 import math
+import re
+from sqlalchemy import func
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -38,6 +40,20 @@ def register():
         return jsonify({
             "message": "Username, email and password are required"
         }), 400
+
+    if not re.fullmatch(r'[A-Za-z0-9_.]{3,30}', username):
+        return jsonify({
+            "message": "Username must be 3-30 characters: letters, numbers, _ or ."
+        }), 400
+
+    if '@' not in email:
+        return jsonify({"message": "Enter a valid email address"}), 400
+
+    if len(password) < 6:
+        return jsonify({"message": "Password must be at least 6 characters"}), 400
+
+    if User.query.filter(func.lower(User.username) == username.lower()).first():
+        return jsonify({"message": "That username is taken"}), 400
 
     raw_balance = data.get('wallet_balance')
     if raw_balance in (None, ''):
@@ -85,17 +101,25 @@ def login():
 
     data = request.get_json(silent=True) or {}
 
-    email = str(data.get('email') or '').strip()
+    # One field accepts either a username or an email address.
+    identifier = str(data.get('login') or data.get('email') or data.get('username') or '').strip()
     password = data.get('password')
 
-    if not email or not password or not isinstance(password, str):
+    if not identifier or not password or not isinstance(password, str):
         return jsonify({
-            "message": "Email and password are required"
+            "message": "Username or email, and password are required"
         }), 400
 
-    user = User.query.filter_by(
-        email=email
-    ).first()
+    if '@' in identifier:
+        user = User.query.filter(func.lower(User.email) == identifier.lower()).first()
+    else:
+        matches = User.query.filter(func.lower(User.username) == identifier.lower()).all()
+        if len(matches) > 1:
+            # Older accounts could share a username; only the email is unique for them.
+            return jsonify({
+                "message": "More than one account uses this username. Please log in with your email."
+            }), 400
+        user = matches[0] if matches else None
 
     # Same message for both cases so the login form doesn't reveal which emails exist.
     if not user or not bcrypt.checkpw(
@@ -103,7 +127,7 @@ def login():
         user.password_hash.encode('utf-8')
     ):
         return jsonify({
-            "message": "Invalid email or password"
+            "message": "Incorrect username/email or password"
         }), 401
 
     access_token = create_access_token(

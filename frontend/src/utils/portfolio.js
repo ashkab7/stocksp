@@ -42,3 +42,33 @@ export function totalAccountStats(walletBalance, holdings, initialBalance) {
 export function currencyForRegion(region) {
   return region === "India" ? "₹" : "$";
 }
+
+export function currencyForSymbol(symbol) {
+  return symbol && symbol.includes(".") ? "₹" : "$";
+}
+
+export function fmtMoney(value, sign = "$") {
+  const n = Number(value || 0);
+  const s = Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${n < 0 ? "-" : ""}${sign}${s}`;
+}
+
+export function fmtPct(value, digits = 2) {
+  const n = Number(value || 0);
+  return `${n >= 0 ? "+" : ""}${n.toFixed(digits)}%`;
+}
+
+/** Rough market-hours check (ignores exchange holidays). */
+export function marketStatus(region) {
+  const now = new Date();
+  const tz = region === "India" ? "Asia/Kolkata" : "America/New_York";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz, weekday: "short", hour: "numeric", minute: "numeric", hour12: false,
+  }).formatToParts(now);
+  const get = (t) => parts.find((p) => p.type === t)?.value;
+  const day = get("weekday");
+  const mins = Number(get("hour")) * 60 + Number(get("minute"));
+  const [open, close] = region === "India" ? [9 * 60 + 15, 15 * 60 + 30] : [9 * 60 + 30, 16 * 60];
+  const isOpen = !["Sat", "Sun"].includes(day) && mins >= open && mins < close;
+  return { isOpen, label: `${region === "India" ? "NSE" : "NYSE"} ${isOpen ? "Open" : "Closed"}` };
+}
